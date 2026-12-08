@@ -20,6 +20,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: energia_ar
+          POSTGRES_USER: energia_ar_admin
+          POSTGRES_PASSWORD: ci_test_password
+          TZ: UTC
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U energia_ar_admin -d energia_ar"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 30s
+
+    env:
+      POSTGRES_HOST: "127.0.0.1"
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: energia_ar
+      POSTGRES_USER: energia_ar_admin
+      POSTGRES_PASSWORD: ci_test_password
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
