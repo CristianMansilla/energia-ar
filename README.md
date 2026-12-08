@@ -150,6 +150,100 @@ The following manual integration checks were completed:
 
 All listed checks passed successfully.
 
+## Database Connectivity
+
+EnergiaAR uses Psycopg 3 to establish connections between
+Python and PostgreSQL.
+
+### Configuration Management
+
+Database connection settings are loaded from environment
+variables using python-dotenv.
+
+The configuration module provides:
+
+- Centralized database settings.
+- Required environment variable validation.
+- Database port validation.
+- Immutable configuration objects.
+- Password protection in object representations.
+
+Required environment variables:
+
+| Variable | Description |
+| --- | --- |
+| POSTGRES_HOST | Database server hostname |
+| POSTGRES_PORT | Database server port |
+| POSTGRES_DB | Database name |
+| POSTGRES_USER | Database username |
+| POSTGRES_PASSWORD | Database password |
+
+The `.env.example` file provides a configuration template.
+Actual credentials must remain in the local `.env` file,
+which is excluded from version control.
+
+### Database Connection
+
+The database module provides:
+
+- Centralized PostgreSQL connection creation.
+- Connection timeout configuration.
+- Application identification.
+- Parameterized SQL query support.
+- Automatic resource cleanup using context managers.
+- Database connectivity verification using `SELECT 1`.
+
+### Automated Testing
+
+The project separates tests into two categories:
+
+- **Unit tests:** validate configuration and isolated behavior.
+- **Integration tests:** validate interaction with PostgreSQL.
+
+Run unit tests:
+
+```bash
+uv run --locked pytest -m unit
+```
+
+Start the local database:
+
+```bash
+docker compose up -d --wait
+```
+
+Run integration tests:
+
+```bash
+uv run --locked pytest -m integration
+```
+
+Run the complete test suite with coverage:
+
+```bash
+uv run --locked pytest --cov=energia_ar --cov-report=term-missing
+```
+
+### Continuous Integration
+
+GitHub Actions is configured to provision a temporary
+PostgreSQL service container during workflow execution.
+
+The workflow includes:
+
+- Reproducible dependency installation.
+- Code formatting validation.
+- Static code analysis.
+- Static type checking.
+- Unit and integration tests.
+- Code coverage reporting.
+
+Local and CI environments use the same PostgreSQL version
+to reduce environment-related inconsistencies.
+
+CI database credentials are exclusively intended for
+temporary automated testing environments.
+
 ## Author
 
 Cristian Mansilla
