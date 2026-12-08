@@ -80,6 +80,76 @@ uv run pytest --cov=energia_ar
 
 Under active development.
 
+## Local Data Infrastructure
+
+EnergiaAR uses Docker Compose to provision a reproducible
+local PostgreSQL environment.
+
+### Infrastructure components
+
+- PostgreSQL 17.12.
+- Docker Compose for service lifecycle management.
+- Persistent Docker volume for database storage.
+- Environment variables for database configuration.
+- Health checks for database readiness.
+- Localhost-only database port exposure.
+
+### Environment setup
+
+Create a local environment configuration:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Replace the placeholder password in `.env` with a secure
+local password before starting the database.
+
+The `.env` file must never be committed to version control.
+
+### Start the infrastructure
+
+```powershell
+docker compose up -d --wait
+```
+
+### Verify service status
+
+```powershell
+docker compose ps
+```
+
+### Connect to PostgreSQL
+
+```powershell
+docker compose exec postgres psql -U energia_ar_admin -d energia_ar
+```
+
+### Stop the infrastructure
+
+```powershell
+docker compose down
+```
+
+Database data is preserved in the named Docker volume
+when containers are removed and recreated.
+
+Do not use `docker compose down -v` unless permanent
+deletion of local database data is intended.
+
+### Infrastructure validation
+
+The following manual integration checks were completed:
+
+- PostgreSQL container startup.
+- Database health check.
+- SQL connection and query execution.
+- Record creation and retrieval.
+- Data persistence after container recreation.
+- Temporary test data cleanup.
+
+All listed checks passed successfully.
+
 ## Author
 
 Cristian Mansilla
