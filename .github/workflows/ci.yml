@@ -69,5 +69,26 @@ jobs:
       - name: Run static type checking
         run: uv run --locked mypy
 
+      - name: Apply database migrations
+        shell: bash
+        env:
+          PGPASSWORD: ${{ env.POSTGRES_PASSWORD }}
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+
+          for migration in migrations/*.sql; do
+            echo "Applying migration: $migration"
+
+            psql \
+              --host="$POSTGRES_HOST" \
+              --port="$POSTGRES_PORT" \
+              --username="$POSTGRES_USER" \
+              --dbname="$POSTGRES_DB" \
+              --set=ON_ERROR_STOP=1 \
+              --single-transaction \
+              --file="$migration"
+          done
+
       - name: Run tests and coverage
         run: uv run --locked pytest --cov=energia_ar --cov-report=term-missing
