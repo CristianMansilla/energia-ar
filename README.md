@@ -1,252 +1,114 @@
 # EnergiaAR
 
-> Argentine Energy Intelligence Platform
+**Argentine Energy Intelligence Platform** · Proyecto final del Bootcamp Data & Cloud de Devlights · En desarrollo
 
-An end-to-end data engineering and analytics platform
-for the Argentine electricity market.
+EnergiaAR es un proyecto colaborativo de ingeniería de datos y analítica del mercado eléctrico argentino. Toma a CAMMESA como fuente principal de información energética y contempla Georef como fuente geográfica complementaria. El equipo desarrolla una plataforma reproducible y trazable que transforma archivos públicos en datos aptos para el análisis.
 
-## Overview
+**Fecha objetivo del MVP:** 14 de diciembre de 2026.
 
-EnergiaAR integrates public electricity market data,
-meteorological information, and geographic datasets
-to provide reliable and reproducible energy analytics.
+## Objetivo y alcance
 
-## Objectives
+El MVP se centra en un flujo funcional de extremo a extremo para la demanda eléctrica horaria por provincia: conservación del archivo original, extracción y validación, auditoría, carga en PostgreSQL, integración geográfica, normalización, modelado analítico, indicadores, dashboard y componentes cloud seleccionados. El flujo de ingesta hasta Staging está implementado y se validó con datos reales; las etapas posteriores permanecen pendientes.
 
-- Integrate historical and operational energy data.
-- Implement automated data ingestion pipelines.
-- Ensure data quality and traceability.
-- Build a normalized relational database.
-- Design an analytical data warehouse.
-- Deliver actionable energy insights.
-- Deploy selected components on AWS.
+El proyecto dispone de 23 archivos Excel de CAMMESA (aproximadamente 43,90 MiB), con distintas estructuras y granularidades. Procesarlos todos no es requisito para la primera entrega. Open-Meteo se considera para ampliaciones meteorológicas posteriores al MVP. El alcance y los criterios de entrega se detallan en la [visión general](docs/project-overview.md).
 
-## Data Sources
+## Estado de la arquitectura
 
-- CAMMESA
-- Open-Meteo
-- Argentina Georef API
+`Bronze → Python → Staging → Core → Data Warehouse → Dashboard`
 
-## Technology Stack
+Metadata registra fuentes, versiones de archivos y ejecuciones. Bronze conserva los datos originales. Silver reúne las transformaciones y las responsabilidades de Staging y Core; Gold corresponde al Data Warehouse y las estructuras analíticas. Estos nombres describen niveles de procesamiento y no exigen almacenamientos físicos independientes.
 
-Planned architecture:
-
-- Python 3.12
-- PostgreSQL
-- SQL
-- Docker and Docker Compose
-- AWS
-- FastAPI
-- dbt Core
-- GitHub Actions
-
-Development tools:
-
-- uv
-- Ruff
-- Mypy
-- Pytest
-
-## Getting Started
-
-### Prerequisites
-
-- Git
-- uv
-- Docker
-
-### Install dependencies
-
-```bash
-uv sync --locked
-```
-
-### Run the application
-
-```bash
-uv run energia-ar
-```
-
-### Run quality checks
-
-```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy
-uv run pytest --cov=energia_ar
-```
-
-## Project Status
-
-Under active development.
-
-## Local Data Infrastructure
-
-EnergiaAR uses Docker Compose to provision a reproducible
-local PostgreSQL environment.
-
-### Infrastructure components
-
-- PostgreSQL 17.12.
-- Docker Compose for service lifecycle management.
-- Persistent Docker volume for database storage.
-- Environment variables for database configuration.
-- Health checks for database readiness.
-- Localhost-only database port exposure.
-
-### Environment setup
-
-Create a local environment configuration:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Replace the placeholder password in `.env` with a secure
-local password before starting the database.
-
-The `.env` file must never be committed to version control.
-
-### Start the infrastructure
-
-```powershell
-docker compose up -d --wait
-```
-
-### Verify service status
-
-```powershell
-docker compose ps
-```
-
-### Connect to PostgreSQL
-
-```powershell
-docker compose exec postgres psql -U energia_ar_admin -d energia_ar
-```
-
-### Stop the infrastructure
-
-```powershell
-docker compose down
-```
-
-Database data is preserved in the named Docker volume
-when containers are removed and recreated.
-
-Do not use `docker compose down -v` unless permanent
-deletion of local database data is intended.
-
-### Infrastructure validation
-
-The following manual integration checks were completed:
-
-- PostgreSQL container startup.
-- Database health check.
-- SQL connection and query execution.
-- Record creation and retrieval.
-- Data persistence after container recreation.
-- Temporary test data cleanup.
-
-All listed checks passed successfully.
-
-## Database Connectivity
-
-EnergiaAR uses Psycopg 3 to establish connections between
-Python and PostgreSQL.
-
-### Configuration Management
-
-Database connection settings are loaded from environment
-variables using python-dotenv.
-
-The configuration module provides:
-
-- Centralized database settings.
-- Required environment variable validation.
-- Database port validation.
-- Immutable configuration objects.
-- Password protection in object representations.
-
-Required environment variables:
-
-| Variable | Description |
+| Componente | Estado actual |
 | --- | --- |
-| POSTGRES_HOST | Database server hostname |
-| POSTGRES_PORT | Database server port |
-| POSTGRES_DB | Database name |
-| POSTGRES_USER | Database username |
-| POSTGRES_PASSWORD | Database password |
+| Archivo original CAMMESA, Extractor, Loader, Metadata y Staging | Implementados para demanda horaria |
+| Catálogo Georef | Respaldo JSON disponible; ingesta pendiente |
+| `core.provinces` | Tabla creada; catálogo aún no cargado |
+| Transformación hacia Core, Data Warehouse y dashboard | Pendientes del MVP |
+| Infraestructura AWS | Planificada; sin servicios aprovisionados en el repositorio |
 
-The `.env.example` file provides a configuration template.
-Actual credentials must remain in the local `.env` file,
-which is excluded from version control.
+La [arquitectura técnica](docs/architecture.md) explica los schemas, las transacciones, el control de concurrencia y las limitaciones actuales.
 
-### Database Connection
+## Pipeline de referencia
 
-The database module provides:
+La ingesta de demanda horaria registra el archivo mediante SHA-256, verifica ejecuciones previas, toma un advisory lock por archivo, extrae y valida los registros, y carga en `staging.hourly_demand` mediante PostgreSQL COPY. Una ejecución exitosa de la misma versión y pipeline hace que la siguiente se registre como `SKIPPED`. La carga y el cierre `SUCCESS` comparten transacción; ante un error se revierte la carga y luego se registra `FAILED`.
 
-- Centralized PostgreSQL connection creation.
-- Connection timeout configuration.
-- Application identification.
-- Parameterized SQL query support.
-- Automatic resource cleanup using context managers.
-- Database connectivity verification using `SELECT 1`.
+| Resultado de referencia con datos reales | Valor |
+| --- | ---: |
+| Filas horarias originales | 33.600 |
+| Series provinciales | 22 |
+| Observaciones transformadas y cargadas | 739.200 |
+| Registros rechazados en la ejecución exitosa | 0 |
+| Fechas distintas | 1.400 |
+| Período observado | 2023-01-01 a 2026-10-31 |
+| Extracción observada | 5,74 segundos |
+| Ingesta observada | 10,92 segundos |
+| Reprocesamiento omitido | 0,05 segundos |
 
-### Automated Testing
+La segunda ejecución secuencial de la misma versión se omitió sin añadir registros. Estas mediciones corresponden al archivo y entorno local usados en la validación inicial; no se actualizan automáticamente. El [perfilado](docs/data-profiling/hourly-demand-by-province.md) y la [guía de ingesta](docs/ingestion-guide.md) describen las reglas y los pasos de verificación.
 
-The project separates tests into two categories:
+## Tecnologías y calidad
 
-- **Unit tests:** validate configuration and isolated behavior.
-- **Integration tests:** validate interaction with PostgreSQL.
+El repositorio utiliza Python 3.12, PostgreSQL 17.12, Docker Compose, uv, openpyxl, Psycopg 3, python-dotenv, Ruff, Mypy, Pytest, pytest-cov y GitHub Actions. Las migraciones SQL se versionan en [migrations/](migrations/).
 
-Run unit tests:
+La medición de referencia del 11 de diciembre de 2026 registró **119 pruebas aprobadas** y **98,70 % de cobertura del código Python**. Ruff lint, Ruff format y Mypy también se informaron aprobados en esa medición. Los resultados actuales deben verificarse con los comandos de calidad antes de publicar cambios.
 
-```bash
-uv run --locked pytest -m unit
-```
+AWS, Amazon S3, Apache Airflow, Power BI, Pandas, dbt Core y FastAPI son tecnologías previstas o en evaluación; no forman parte de la implementación actual.
 
-Start the local database:
+## Primeros pasos
 
-```bash
+Se requieren Git, uv y Docker con Docker Compose V2. uv instala la versión de Python compatible indicada por el proyecto. Desde PowerShell:
+
+```powershell
+git clone https://github.com/CristianMansilla/energia-ar.git
+cd energia-ar
+uv sync --locked
+Copy-Item .env.example .env
 docker compose up -d --wait
 ```
 
-Run integration tests:
+Antes de iniciar PostgreSQL, revisar `.env` y cambiar la contraseña de ejemplo. No sobrescribir un `.env` existente ni incorporarlo a Git. Las migraciones se aplican en orden **antes** de ejecutar el pipeline; el procedimiento usa una transacción por archivo SQL y está en la [guía de instalación](docs/getting-started.md#aplicar-las-migraciones-sql). La guía también explica cómo obtener el Excel original, ejecutar el pipeline y verificar los datos cargados. No se requiere infraestructura AWS para desarrollar en local.
 
-```bash
-uv run --locked pytest -m integration
-```
+## Documentación
 
-Run the complete test suite with coverage:
+| Documento | Contenido |
+| --- | --- |
+| [Visión general](docs/project-overview.md) | Problemática, objetivos y alcance del MVP |
+| [Arquitectura técnica](docs/architecture.md) | Componentes, modelo de datos, transacciones y evolución |
+| [Fuentes de datos](docs/data-sources.md) | Inventario de CAMMESA, Georef y fuentes futuras |
+| [Instalación y configuración](docs/getting-started.md) | Entorno local, migraciones, ejecución y consultas de verificación |
+| [Guía de contribución](CONTRIBUTING.md) | Organización y estándares del equipo |
+| [Flujo de desarrollo](docs/development-workflow.md) | Ramas, commits, Pull Requests y revisión |
+| [Guía de ingesta](docs/ingestion-guide.md) | Implementación de nuevos pipelines |
+| [Data Profiling de demanda horaria](docs/data-profiling/hourly-demand-by-province.md) | Estructura y calidad del archivo de referencia |
 
-```bash
-uv run --locked pytest --cov=energia_ar --cov-report=term-missing
-```
+Recursos: [código fuente](src/energia_ar/) · [migraciones SQL](migrations/) · [pruebas](tests/) · [workflow de CI](.github/workflows/ci.yml) · [configuración del proyecto](pyproject.toml) · [plantilla de entorno](.env.example).
 
-### Continuous Integration
+Para comenzar, leer la visión general, configurar el entorno y consultar la guía temática de la tarea asignada.
 
-GitHub Actions is configured to provision a temporary
-PostgreSQL service container during workflow execution.
+## Equipo y colaboración
 
-The workflow includes:
+| Persona | Participación en el proyecto |
+| --- | --- |
+| Cristian Mansilla | Liderazgo y coordinación técnica |
+| Joaquín Marcelo Machuca | Ingeniería de datos |
+| Milo Tahiel Rodriguez Antorena | Ingeniería de datos |
+| Ana Fiorella Arduino de Michielis | Ingeniería de datos |
+| Agustina Aylen Solis | Ingeniería de datos |
 
-- Reproducible dependency installation.
-- Code formatting validation.
-- Static code analysis.
-- Static type checking.
-- Unit and integration tests.
-- Code coverage reporting.
+Cristian inició el proyecto y desarrolló su base técnica inicial. El equipo trabaja mediante ramas por tarea, Pull Requests, revisión de código e integración continua. La estrategia permite desarrollar pipelines independientes para distintos datasets utilizando los componentes compartidos y el pipeline de demanda horaria como referencia. Cristian se encarga actualmente de la integración geográfica con Georef, la normalización de Core y la coordinación del modelo analítico. Las asignaciones individuales de datasets a los demás integrantes todavía no están confirmadas. La integración hacia Core, el Data Warehouse y las visualizaciones se coordina centralmente.
 
-Local and CI environments use the same PostgreSQL version
-to reduce environment-related inconsistencies.
+## Próximos hitos y límites actuales
 
-CI database credentials are exclusively intended for
-temporary automated testing environments.
+El MVP contempla la ingesta del catálogo Georef, la transformación hacia Core, el Data Warehouse, los indicadores, el dashboard y la integración cloud seleccionada. La protección automática de `main` está pendiente de configuración. La automatización de actualizaciones, la orquestación avanzada, la información meteorológica y la incorporación extensiva de datasets corresponden a ampliaciones posteriores.
 
-## Author
+La idempotencia se verificó mediante ejecuciones secuenciales; faltan pruebas específicas de concurrencia y recuperación de ejecuciones abandonadas. Tampoco existe un gestor automático de versiones de migraciones. El [roadmap y las limitaciones](docs/architecture.md#limitaciones-actuales-y-evolución-técnica) ofrecen el detalle técnico.
 
-Cristian Mansilla
+Antes de aprovisionar AWS, el equipo contempla configurar AWS Budgets, incluido Zero-Spend Budget y, cuando corresponda, alertas de gasto proyectado. Las alertas no bloquean automáticamente el consumo. Los secretos y archivos originales permanecen fuera de Git; antes de redistribuir datos o publicar derivados se verifican las condiciones de uso de cada fuente.
 
-Developed as a final project for the
-Devlights Data & Cloud Bootcamp.
+EnergiaAR es un proyecto académico independiente y no una plataforma oficial de CAMMESA, Georef u otros proveedores.
+
+## Fuentes oficiales
+
+- [CAMMESA](https://cammesaweb.cammesa.com/)
+- [Georef Argentina](https://www.argentina.gob.ar/georef)
+- [Open-Meteo](https://open-meteo.com/)
