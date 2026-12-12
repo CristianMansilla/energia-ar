@@ -43,11 +43,10 @@
 
 \set readonly_user energia_ar_readonly
 
--- Role that creates the analytics tables. Defaults to the user running this
--- script (POSTGRES_USER, energia_ar_admin).
--- TODO(Agustina): confirm the role that creates the analytics tables
--- (migration 0008 and sql/analytics/); if it is not POSTGRES_USER, set it
--- here and run the script again.
+-- Role that creates the analytics tables: the user running this script
+-- (POSTGRES_USER, energia_ar_admin). Confirmed: migration 0008 creates the
+-- tables and sql/analytics/ loads them with INSERT ... SELECT, both as
+-- POSTGRES_USER. If that ever changes, set the role here and run again.
 \set analytics_owner :USER
 
 \getenv readonly_password POSTGRES_READONLY_PASSWORD

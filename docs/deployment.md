@@ -316,7 +316,7 @@ done
 
 ### 10.2 Usuario de solo lectura
 
-Se ejecuta cuando ya existe el schema `analytics` (migración 0001). No hace falta que existan las tablas de `analytics`: el script otorga `SELECT` sobre las actuales y, mediante *default privileges*, sobre las que se creen después. Así el acceso no se pierde aunque las tablas se recreen con `CREATE TABLE AS`. Es idempotente: se puede volver a correr, por ejemplo para rotar la contraseña.
+Se ejecuta después de las migraciones. Las 4 tablas de `analytics` las crea la migración 0008 (`CREATE TABLE IF NOT EXISTS`) y `sql/analytics/` las llena con `INSERT ... SELECT`, sin borrarlas ni recrearlas. Por eso los permisos que otorga el script se mantienen después de cada carga. Además, mediante *default privileges*, el script cubre tablas que se creen más adelante. Es idempotente: se puede volver a correr, por ejemplo para rotar la contraseña.
 
 ```bash
 docker compose exec -T postgres sh -c \
@@ -326,9 +326,7 @@ docker compose exec -T postgres sh -c \
 
 La última consulta del script debe mostrar `t | t | f | f | f | f`.
 
-Las *default privileges* se aplican a las tablas que crea el rol que ejecuta el script (`POSTGRES_USER`, `energia_ar_admin`), que es el mismo con el que corren las migraciones.
-
-TODO(Agustina): confirmar el rol que crea las tablas de `analytics` (migración 0008 y `sql/analytics/`). Si no es `POSTGRES_USER`, ajustar `analytics_owner` en el script y volver a ejecutarlo.
+Las *default privileges* se aplican a las tablas que crea el rol que ejecuta el script (`POSTGRES_USER`, `energia_ar_admin`). Es el mismo rol con el que corren las migraciones, la carga y la validación de `analytics`.
 
 ### 10.3 Comando único
 
@@ -348,9 +346,20 @@ docker compose start metabase
 
 ### 10.4 Validación
 
-TODO(Agustina): completar con el script de validación de `sql/analytics/`. Compara conteo y suma de `demand_mwh` entre `core` y `analytics`.
+La validación está en `sql/analytics/validate_analytics.sql`:
+- Compara el conteo de filas (`COUNT(*)`) y la suma de `demand_mwh` entre `core.hourly_demand` y `analytics.fact_hourly_demand`.
+- Si coinciden, muestra OK y termina con código 0. Si hay cualquier diferencia, falla con un error.
 
-Verificar los volúmenes esperados:
+El comando único la ejecuta al final de la carga. Para repetirla a mano:
+
+```bash
+docker compose exec -T postgres sh -c \
+  'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < sql/analytics/validate_analytics.sql
+echo "exit=$?"   # esperado: exit=0
+```
+
+Verificar además los volúmenes esperados:
 
 ```bash
 docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
@@ -459,7 +468,7 @@ En una ventana de incógnito, entrar a `http://<IP>:4000` con `<EMAIL_PROFESORES
 | SSH da timeout | Cambió tu IP: actualizar la regla del 22 (sección 5). |
 | Se queda sin memoria o se reinicia Metabase | `docker stats --no-stream` y `free -h`; confirmar el swap (sección 7.3). Metabase usa ~1,2–1,4 GB aunque el heap esté limitado a 768 MB (`JAVA_OPTS`), por el resto de la memoria de Java. Detenerlo durante la carga (sección 10.3) y no levantar otros servicios. |
 | `permission denied` al usar `docker` | El usuario no tomó el grupo `docker`: `exit` y volver a conectarse por SSH. |
-| El usuario de solo lectura no ve tablas nuevas | Las tablas las creó un rol distinto de `analytics_owner`. Ver el dueño con `\dt analytics.*`, ajustar el script y volver a correrlo. Después, en Metabase, *Sincronizar esquema*. |
+| El usuario de solo lectura no ve tablas de `analytics` | Volver a correr el script (sección 10.2) y, en Metabase, *Sincronizar esquema*. Si el dueño de la tabla (`\dt analytics.*`) no es `POSTGRES_USER`, ajustar `analytics_owner` en el script. |
 | El script falla con `POSTGRES_READONLY_PASSWORD` | Falta en `.env` o sigue en `change_me`. Corregir y ejecutar `docker compose up -d postgres` para que el contenedor la tome. |
 | `password authentication failed` en Metabase | Usar la contraseña de `POSTGRES_READONLY_PASSWORD` y host `postgres`. |
 
