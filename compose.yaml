@@ -9,6 +9,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Required}
       POSTGRES_USER: ${POSTGRES_USER:?Required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      # Read by scripts/create_readonly_user.sql; optional for local development.
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:-}
       TZ: UTC
 
     ports:
@@ -26,5 +28,65 @@ services:
       retries: 5
       start_period: 30s
 
+  # Metabase application database (users, dashboards, settings).
+  metabase-db:
+    image: postgres:17.12
+    restart: unless-stopped
+    profiles: [metabase]
+
+    environment:
+      POSTGRES_DB: ${METABASE_DB_NAME:-metabase}
+      POSTGRES_USER: ${METABASE_DB_USER:-metabase}
+      POSTGRES_PASSWORD: ${METABASE_DB_PASSWORD:-}
+      TZ: UTC
+
+    volumes:
+      - metabase_db_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  metabase:
+    image: metabase/metabase:v0.64.11.2
+    restart: unless-stopped
+    profiles: [metabase]
+
+    depends_on:
+      metabase-db:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: metabase-db
+      MB_DB_PORT: 5432
+      MB_DB_DBNAME: ${METABASE_DB_NAME:-metabase}
+      MB_DB_USER: ${METABASE_DB_USER:-metabase}
+      MB_DB_PASS: ${METABASE_DB_PASSWORD:-}
+      MB_ANON_TRACKING_ENABLED: "false"
+      # The EC2 instance has 2 GB of RAM.
+      JAVA_OPTS: "-Xmx768m"
+      TZ: UTC
+
+    ports:
+      - "${METABASE_BIND_ADDRESS:-127.0.0.1}:${METABASE_PORT:-4000}:3000"
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl --fail --silent http://localhost:3000/api/health || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 180s
+
 volumes:
   postgres_data:
+  metabase_db_data:
