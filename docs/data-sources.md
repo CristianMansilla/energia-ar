@@ -6,7 +6,7 @@ Este catálogo registra las fuentes, los 23 Excel disponibles y su prioridad doc
 
 | Fuente | Función | Estado |
 | --- | --- | --- |
-| CAMMESA | Información energética principal | 23 Excel disponibles; una ingesta validada |
+| CAMMESA | Información energética principal | 23 Excel disponibles; dos ingestas validadas |
 | Georef | Catálogo geográfico oficial complementario | JSON disponible; 24 jurisdicciones integradas en Core |
 | Open-Meteo | Información meteorológica complementaria | Ampliación posterior al MVP |
 
@@ -20,7 +20,7 @@ La colección ocupa aproximadamente **43,90 MiB**. Los tamaños individuales se 
 | --- | --- | ---: | --- | --- |
 | CAM-001 | Demanda Horaria por Provincia.xlsx | 8,97 | VALIDADO | MVP |
 | CAM-002 | Agentes MEM.xlsx | 0,43 | DISPONIBLE | MEDIA |
-| CAM-003 | Balance Mensual.xlsx | 0,05 | DISPONIBLE | ALTA |
+| CAM-003 | Balance Mensual.xlsx | 0,05 | VALIDADO | ALTA |
 | CAM-004 | Caudales Diarios.xlsx | 0,30 | DISPONIBLE | BAJA |
 | CAM-005 | Combustibles Diarios.xlsx | 0,12 | DISPONIBLE | MEDIA |
 | CAM-006 | Combustibles Mensual.xlsx | 1,12 | DISPONIBLE | MEDIA |
@@ -49,6 +49,10 @@ Las prioridades son propuestas; no obligan a procesar los 23 archivos para el MV
 El archivo `Demanda Horaria por Provincia.xlsx` es el dataset de referencia. El pipeline validado convierte 33.600 filas horarias y 22 series provinciales en 739.200 registros de Staging para el período 2023-01-01 a 2026-10-31. La hoja es `Demanda por Provincia`; la ruta local es `data/bronze/cammesa/excel/Demanda Horaria por Provincia.xlsx`.
 
 El [Data Profiling](data-profiling/hourly-demand-by-province.md) conserva la estructura, los controles observados, las unidades y las decisiones de transformación. La [arquitectura](architecture.md) documenta el contrato de almacenamiento y la [guía de ingesta](ingestion-guide.md) el procedimiento para otros datasets.
+
+### Balance Mensual (CAM-003)
+
+El [perfilado](data-profiling/monthly-balance.md) y el [pipeline independiente](monthly-balance-pipeline.md) documentan el balance agregado mensual de CAMMESA, sus 11 componentes, dos totales y 46 meses. Ingesta, Core y Analytics mensual se validaron en una base aislada; las [consultas para Metabase](monthly-balance-dashboard-queries.sql) están preparadas, pero la pestaña todavía no está construida. Esta ampliación sigue siendo opcional y el archivo no contiene desglose provincial.
 
 ## Georef (GEO-001)
 
