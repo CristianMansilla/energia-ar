@@ -1,6 +1,6 @@
 # Propuesta de orquestación configurable
 
-**Estado: diseño para una rama posterior.** Los comandos y el archivo TOML de esta página son ejemplos, no interfaces implementadas. La refactorización se realizará después de integrar los pipelines y las cargas de Analytics. No cambia ahora `scripts/run_pipeline.py`, su contrato, ni los comandos mensuales independientes.
+**Estado: diseño para una rama posterior.** Los comandos y el archivo TOML de esta página son ejemplos, no interfaces implementadas. La carga horaria de Analytics ya está publicada como SQL independiente; la refactorización podrá integrarla después de incorporar los pipelines. No cambia ahora `scripts/run_pipeline.py`, su contrato, ni los comandos mensuales independientes.
 
 ## Punto de partida y objetivo
 
@@ -39,7 +39,7 @@ enabled = true
 source_file = "data/bronze/cammesa/excel/Balance Mensual.xlsx"
 ```
 
-Este ejemplo no afirma que Analytics horario esté disponible: `full` sólo podrá alcanzar `analytics` para todos sus datasets cuando esa carga esté integrada. Antes, el planificador deberá rechazar esa combinación con un error claro de capa no soportada; no podrá declarar éxito parcial silencioso. `depends_on` indica que el Core horario necesita el catálogo y las equivalencias de Georef. Balance Mensual no depende del Core horario ni de Georef. Las dependencias entre tareas de un mismo dataset son implícitas: Analytics mensual requiere Core mensual; Core mensual requiere su ingesta. Al agregar otra dependencia compartida, se ejecuta una sola vez por plan.
+El ejemplo `full` apunta a Analytics para las dos mediciones energéticas; Georef termina en Core porque es una dependencia geográfica sin hechos Analytics propios. La carga horaria existe como [SQL independiente](../sql/analytics/load_star_schema.sql), pero todavía no es una tarea del orquestador principal. Una selección directa de un dataset hacia una capa que no soporta debe rechazarse con un error claro; una dependencia alcanza solamente la capa que necesita su consumidor. `depends_on` indica que el Core horario necesita el catálogo y las equivalencias de Georef. Balance Mensual no depende del Core horario ni de Georef. Las dependencias entre tareas de un mismo dataset son implícitas: Analytics mensual requiere Core mensual; Core mensual requiere su ingesta. Al agregar otra dependencia compartida, se ejecuta una sola vez por plan.
 
 El Pipeline Registry será un mapa explícito de ID a adaptador, con identificadores únicos y estables. Cada adaptador declara capas soportadas (`core`, `analytics` cuando exista), prerrequisitos, función de ejecución y conversión de resultados. La capa `core` incluye Bronze/Metadata/Staging/Core conforme al pipeline actual; `analytics` extiende ese recorrido. Para una tarea que ya tiene Core disponible, el diseño puede permitir cargar Analytics sin releer el archivo si el adaptador y el modo solicitado lo admiten; esa semántica deberá fijarse en la implementación y en las pruebas. El TOML no contendrá contraseñas ni rutas a código ejecutable. Las credenciales seguirán en el entorno.
 
@@ -69,6 +69,6 @@ Son ejemplos para evaluar en la rama de refactorización. La invocación sin arg
 
 ## Adaptación incremental y criterios de aceptación
 
-Primero fijar pruebas del comportamiento actual de `scripts/run_pipeline.py`. Después introducir lector y validador TOML, registro de adaptadores y planificador como módulos independientes. Envolver las funciones horarias y mensuales existentes con adaptadores finos; la carga horaria de Analytics se registrará cuando esté integrada. Por último, conectar la CLI genérica, conservar los flags de rutas y las entradas mensuales, y probar los dos modos contra una base aislada.
+Primero fijar pruebas del comportamiento actual de `scripts/run_pipeline.py`. Después introducir lector y validador TOML, registro de adaptadores y planificador como módulos independientes. Envolver las funciones horarias y mensuales existentes con adaptadores finos e incorporar la carga y conciliación horarias ya publicadas. Por último, conectar la CLI genérica, conservar los flags de rutas y las entradas mensuales, y probar los dos modos contra una base aislada.
 
 La implementación futura se considerará lista cuando: la invocación sin flags conserve los resultados horarios actuales; un dataset nuevo necesite sólo implementación, registro y configuración; selección, perfiles y capas produzcan un plan determinista; ciclos, datasets deshabilitados, archivos faltantes y capas no soportadas fallen con mensajes precisos; `dry-run` no cambie archivos ni base; una falla detenga dependientes y deje resultados individuales y resumen; y las reejecuciones preserven la idempotencia de cada pipeline. Ninguna de estas capacidades se presenta como disponible en la rama de Balance Mensual.

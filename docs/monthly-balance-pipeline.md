@@ -50,7 +50,7 @@ uv run --locked python scripts/run_monthly_balance_pipeline.py --file "<ruta>/Ba
 uv run --locked python scripts/run_monthly_balance_analytics.py
 ```
 
-El comando original `uv run --locked python scripts/run_pipeline.py` sigue procesando únicamente Georef y demanda horaria hasta Core. Los comandos mensuales son independientes y manuales; devuelven 0 al completar o 1 ante un error. La [propuesta de orquestación configurable](pipeline-orchestration-proposal.md) plantea perfiles, selección genérica de datasets y capas, registro de implementaciones y resolución de dependencias. Es un diseño para una rama posterior, después de integrar los pipelines y las cargas de Analytics; ninguno de sus argumentos nuevos está implementado aquí. La carga horaria de Analytics debe coordinarse con su responsable.
+El comando original `uv run --locked python scripts/run_pipeline.py` sigue procesando únicamente Georef y demanda horaria hasta Core. La [carga horaria de Analytics](../sql/analytics/load_star_schema.sql) y su [conciliación](../sql/analytics/validate_analytics.sql) son SQL independientes. Los comandos mensuales también son independientes y manuales; devuelven 0 al completar o 1 ante un error. La [propuesta de orquestación configurable](pipeline-orchestration-proposal.md) plantea perfiles, selección genérica de datasets y capas, registro de implementaciones y resolución de dependencias. Es un diseño para una rama posterior; ninguno de sus argumentos nuevos está implementado aquí.
 
 Para verificar una ejecución con el archivo perfilado:
 
