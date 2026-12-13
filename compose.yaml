@@ -1,15 +1,23 @@
 name: energia-ar
 
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:17.12
     restart: unless-stopped
 
+    logging: *default-logging
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Required}
       POSTGRES_USER: ${POSTGRES_USER:?Required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
-      # Read by scripts/create_readonly_user.sql; optional for local development.
+      # Required when running create_readonly_user.sql.
       POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:-}
       TZ: UTC
 
@@ -28,11 +36,14 @@ services:
       retries: 5
       start_period: 30s
 
-  # Metabase application database (users, dashboards, settings).
+  # Metabase application database:
+  # users, dashboards and settings.
   metabase-db:
     image: postgres:17.12
     restart: unless-stopped
     profiles: [metabase]
+
+    logging: *default-logging
 
     environment:
       POSTGRES_DB: ${METABASE_DB_NAME:-metabase}
@@ -57,6 +68,8 @@ services:
     restart: unless-stopped
     profiles: [metabase]
 
+    logging: *default-logging
+
     depends_on:
       metabase-db:
         condition: service_healthy
@@ -70,9 +83,15 @@ services:
       MB_DB_DBNAME: ${METABASE_DB_NAME:-metabase}
       MB_DB_USER: ${METABASE_DB_USER:-metabase}
       MB_DB_PASS: ${METABASE_DB_PASSWORD:-}
+
       MB_ANON_TRACKING_ENABLED: "false"
-      # The EC2 instance has 2 GB of RAM.
-      JAVA_OPTS: "-Xmx768m"
+
+      # Encrypt stored database connection credentials.
+      MB_ENCRYPTION_SECRET_KEY: ${METABASE_ENCRYPTION_SECRET_KEY:-}
+
+      # JVM heap limit for memory-constrained environments.
+      JAVA_OPTS: ${METABASE_JAVA_OPTS:--Xmx768m}
+
       TZ: UTC
 
     ports:
