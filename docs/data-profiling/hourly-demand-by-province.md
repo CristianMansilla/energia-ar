@@ -52,9 +52,9 @@ El Extractor valida encabezados, fechas, horas de 1 a 24, valores numéricos fin
 
 La tabla de Staging conserva la hora de origen sin convertirla en timestamp. La semántica del intervalo horario requiere confirmación antes de esa conversión. La columna `demand_mwh` y su unidad MWh responden al contrato actual de ingesta; cualquier revisión de la unidad informada por CAMMESA requerirá revisar el contrato y el modelo.
 
-## 4. Reglas pendientes de integración
+## 4. Integración geográfica y Core
 
-La validación contra un catálogo geográfico canónico y la normalización de provincias en Core forman parte del MVP, pero aún no están implementadas. La unicidad en Staging se aplica por ejecución, fecha, hora y nombre provincial; la consolidación entre versiones de archivo corresponde al modelo Core pendiente.
+La ingesta de Georef incorpora 24 jurisdicciones oficiales. Las 22 equivalencias de CAMMESA se guardan en `core.province_aliases`; la transformación carga una observación por provincia canónica, fecha y hora en `core.hourly_demand`, con `staging_id` como linaje. En Staging, la unicidad se aplica por ejecución, fecha, hora y nombre provincial; Core selecciona la versión exitosa más reciente de cada observación. Esta integración fue validada con los datos de referencia al 13 de diciembre de 2026.
 
 ## 5. Reproducibilidad
 

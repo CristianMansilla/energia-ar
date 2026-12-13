@@ -7,9 +7,9 @@ EnergiaAR es un proyecto de equipo del Bootcamp Data & Cloud de Devlights. Esta 
 1. Leer el [README](README.md) y la [visión del MVP](docs/project-overview.md).
 2. Configurar el entorno con la [guía de instalación](docs/getting-started.md).
 3. Consultar la [arquitectura](docs/architecture.md) y el [catálogo de datasets](docs/data-sources.md) según la tarea.
-4. Acordar alcance, criterios de aceptación y responsable antes de comenzar. Las asignaciones individuales de datasets aún no están confirmadas.
+4. Acordar alcance, criterios de aceptación y responsable antes de comenzar. El MVP distribuye trabajo entre Core, Analytics, Metabase/AWS y entrega; verificar el estado actual antes de tomar un archivo de otra persona.
 
-El equipo organiza el trabajo en ramas por tarea. Los pipelines de nuevos datasets reutilizan el registro de archivos, la auditoría y las convenciones existentes. La integración hacia Core, el Data Warehouse y las visualizaciones se coordina centralmente. Los cambios sobre schemas, migraciones o componentes compartidos requieren coordinación previa.
+El equipo organiza el trabajo en ramas por tarea. Los pipelines de nuevos datasets reutilizan el registro de archivos, la auditoría y las convenciones existentes. Cristian coordina la integración hacia Core y el flujo final; Agustina tiene asignados la carga de Analytics y el dashboard, y Fiorella el despliegue. Las responsabilidades acordadas no prueban que esas etapas estén completas. Los cambios sobre schemas, migraciones o componentes compartidos requieren coordinación previa.
 
 ## Proceso de contribución
 
