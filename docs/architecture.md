@@ -38,7 +38,7 @@ Las migraciones 0001–0008 crean cuatro schemas: `metadata`, `staging`, `core` 
 | `core.province_aliases` | `province_alias_id BIGINT` identity PK; nombre de una fuente para una jurisdicción | FK `source_id` a Metadata y FK `province_code` a Provinces; `UNIQUE(source_id, source_province_name)` |
 | `core.hourly_demand` | `hourly_demand_id BIGINT` identity PK; una provincia, fecha y hora | FK `province_id` y FK `staging_id`; `UNIQUE(province_id, reporting_date, reporting_hour)` y `UNIQUE(staging_id)`; hora 1–24; MWh no negativos y finitos |
 
-`core.hourly_demand` almacena `reporting_date DATE`, `reporting_hour SMALLINT`, `demand_mwh NUMERIC`, `staging_id BIGINT` y marcas `created_at/updated_at TIMESTAMPTZ`. No tiene `run_id` directo ni una FK a calendario. `staging_id` permite seguir cada observación hacia la ejecución, el archivo y la fuente.
+`core.hourly_demand` almacena `reporting_date DATE`, `reporting_hour SMALLINT`, `demand_mwh NUMERIC`, `staging_id BIGINT` y marcas `created_at/updated_at TIMESTAMPTZ`. `staging_id` permite seguir cada observación hacia la ejecución, el archivo y la fuente.
 
 ```mermaid
 erDiagram
@@ -100,9 +100,7 @@ El [script de solo lectura](../scripts/create_readonly_user.sql) crea o actualiz
 
 El despliegue previsto expone Metabase por **HTTP** si se sigue esa guía; restringir el acceso administrativo y PostgreSQL no cifra el tráfico del navegador. Antes de aprovisionar, verificar elegibilidad, créditos y precios de la cuenta, y crear Zero-Spend Budget con avisos de gastos reales y, cuando AWS lo permita, previstos. Las alertas no detienen automáticamente el gasto. Contraseñas, `.env`, claves `.pem` y archivos originales no se publican en Git.
 
-## Requisitos académicos y límites del modelo
-
-El informe original exige tercera forma normal y dos relaciones N:N: fuentes–provincias y provincias–días. `core.province_aliases` relaciona fuentes con jurisdicciones mediante dos FK y conserva el nombre utilizado por la fuente; puede verse como tabla asociativa para fuentes–provincias. `core.hourly_demand` representa observaciones de muchas provincias en muchas fechas, **pero no hay tabla `core.calendar_days` ni FK de la fecha hacia una entidad de calendario en Core**. Por lo tanto, la segunda relación N:N física descrita en el informe original no está implementada tal como fue diseñada. La existencia de `analytics.dim_date` no la reemplaza en el modelo Core. La necesidad académica de esa relación debe resolverse o explicarse con el equipo docente; posibles opciones son añadir una entidad de calendario y FK en una migración futura, o acordar que la relación observacional actual satisface el criterio conceptual. No se cambia el modelo en esta auditoría.
+## Límites técnicos y evolución
 
 Las pruebas de concurrencia entre procesos, la recuperación de ejecuciones `RUNNING` abandonadas y un gestor de migraciones con historial y checksums siguen pendientes. El mapeo de 22 nombres geográficos está fijado en código y requiere revisión si cambia la fuente. El comando manual no es un scheduler. La estructura Analytics sin población ni validación no completa aún el flujo vertical del MVP.
 

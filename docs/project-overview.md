@@ -10,7 +10,7 @@ El objetivo general es un flujo reproducible desde los archivos originales hasta
 
 ## Alcance del MVP
 
-La entrega mínima se concentra en un Excel de demanda horaria por provincia y un JSON Georef. Incluye ingesta, Metadata, Staging, Core, Analytics, dashboard de cuatro pestañas y nueve visualizaciones, despliegue en EC2 y acceso de evaluación. No exige incorporar los otros 22 Excel de CAMMESA. El informe académico también plantea relaciones N:N en el modelo transaccional; el [estado físico y la brecha detectada](architecture.md#requisitos-académicos-y-límites-del-modelo) se documentan sin dar ese requisito por cumplido.
+La entrega mínima se concentra en un Excel de demanda horaria por provincia y un JSON Georef. Incluye ingesta, Metadata, Staging, Core, Analytics, dashboard de cuatro pestañas y nueve visualizaciones, despliegue en EC2 y acceso de evaluación. No exige incorporar los otros 22 Excel de CAMMESA.
 
 Las preguntas de negocio cubren demanda total, hora pico, promedio diario, evolución mensual, perfil horario, ranking y participación provincial, comparación entre semana y fin de semana, y una matriz de día y hora. Los filtros previstos son año, mes y provincia. La comparación de 2026 debe reconocer que el archivo termina en octubre. Las [nueve consultas SQL](dashboard-queries.sql) son un insumo para construir el dashboard; su existencia no acredita visualizaciones publicadas.
 

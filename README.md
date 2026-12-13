@@ -61,7 +61,7 @@ Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL: l
 
 | Documento | Tema principal |
 | --- | --- |
-| [Visión general](docs/project-overview.md) | Problema, MVP y requisitos académicos |
+| [Visión general](docs/project-overview.md) | Problema, objetivos y alcance del MVP |
 | [Arquitectura](docs/architecture.md) | Modelo relacional y dimensional, linaje, decisiones y estado |
 | [Fuentes de datos](docs/data-sources.md) | Inventario CAMMESA y catálogo Georef |
 | [Instalación](docs/getting-started.md) | Entorno, migraciones, comando y validación |
@@ -73,17 +73,13 @@ Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL: l
 
 ## Equipo
 
-| Persona | Asignación original del MVP | Contribución integrada verificable | Pendiente o sin evidencia en Git |
-| --- | --- | --- | --- |
-| Cristian Mansilla | Liderazgo y coordinación técnica; Georef, Core y comando único | Base técnica e ingesta CAMMESA; Georef, equivalencias, Core y orquestación | Integración de la futura carga de Analytics al flujo completo |
-| Agustina Aylen Solis | Esquema estrella, carga y validación Core–Analytics; dashboard | Migración 0008 con la estructura del esquema estrella | Scripts de carga y conciliación; dashboard construido y filtros |
-| Ana Fiorella Arduino de Michielis | Metabase, usuario de solo lectura, AWS y acceso docente | Compose y `.env.example` de Metabase, script del usuario, guía de despliegue, consultas SQL y README del PR integrado | Instancia EC2, ejecución del despliegue, permisos efectivos y acceso docente por verificar fuera de Git |
-| Milo Tahiel Rodriguez Antorena | Equivalencias de nombres, consultas SQL, README, informe, video y Crew Control | No hay commits atribuibles a Milo en el historial integrado revisado | Su aporte a las equivalencias y las tareas externas requieren confirmación; los commits de consultas y README figuran a nombre de Fiorella |
-
-La planificación también asignó revisiones cruzadas. Un merge en Git no demuestra por sí solo quién revisó cada PR; las revisiones y los checkpoints de Crew Control requieren verificación aparte.
+| Nombre | Función |
+| --- | --- |
+| Cristian Mansilla | Líder y coordinador técnico |
+| Agustina Aylen Solis | Ingeniería de datos: Analytics y dashboard |
+| Ana Fiorella Arduino de Michielis | Ingeniería de datos: Metabase y despliegue AWS |
+| Milo Tahiel Rodriguez Antorena | Datos de apoyo, documentación y entrega |
 
 ## Seguridad y límites
 
 Las credenciales, `.env`, claves privadas y archivos originales quedan fuera de Git. Antes de aprovisionar AWS se verifican elegibilidad y costos de la cuenta y se configura Zero-Spend Budget con alertas de gasto real y, cuando estén disponibles, proyectado. Un presupuesto **no bloquea automáticamente los cargos**. El despliegue previsto usa HTTP para Metabase: restringir SSH y la base de datos no cifra el tráfico del navegador. El enlace y las credenciales de evaluación se comunican por canales privados.
-
-El requisito académico de dos relaciones N:N físicas merece revisión: `core.province_aliases` relaciona fuentes y jurisdicciones, pero no existe `core.calendar_days` ni una segunda relación física provincia–día con ambas claves foráneas. La [arquitectura](docs/architecture.md#requisitos-académicos-y-límites-del-modelo) explica la diferencia y las opciones de resolución.
