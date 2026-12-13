@@ -1,6 +1,6 @@
 # EnergiaAR — Flujo de desarrollo
 
-El equipo utiliza ramas por tarea, Pull Requests, revisión de código e integración continua. Esta guía concentra las convenciones de Git y calidad; la [guía de ingesta](ingestion-guide.md) explica cómo implementar datasets y la [arquitectura](architecture.md) documenta las decisiones técnicas. Las asignaciones de datasets todavía no están confirmadas.
+El equipo utiliza ramas por tarea, Pull Requests, revisión de código e integración continua. Esta guía concentra las convenciones de Git y calidad; la [guía de ingesta](ingestion-guide.md) explica cómo implementar datasets y la [arquitectura](architecture.md) documenta las decisiones técnicas. La planificación del MVP asigna Core y orquestación a Cristian, Analytics y dashboard a Agustina, infraestructura y AWS a Fiorella, y coordinación de entrega a Milo. El estado de cada trabajo se comprueba en Git o con el equipo; las asignaciones no acreditan finalización.
 
 ## Estrategia de control de versiones
 
@@ -345,6 +345,9 @@ Ejemplos:
 0003_seed_data_sources.sql
 0004_create_provinces.sql
 0005_create_staging_hourly_demand.sql
+0006_register_georef_source.sql
+0007_create_core_hourly_demand.sql
+0008_create_analytics_star_schema.sql
 ```
 
 Las migraciones anteriores forman parte de la estructura
@@ -355,21 +358,7 @@ inicial implementada.
 Cuando varios integrantes desarrollen pipelines en paralelo,
 deberán reservar previamente los números de migraciones.
 
-Ejemplo de distribución:
-
-| Número | Cambio previsto | Responsable |
-| --- | --- | --- |
-| 0006 | Integración geográfica | Responsable de integración |
-| 0007 | Staging de un nuevo dataset | Integrante A |
-| 0008 | Staging de otro dataset | Integrante B |
-| 0009 | Estructura adicional | Integrante C |
-
-Esta tabla es exclusivamente ilustrativa.
-
-Los números deberán asignarse según las migraciones
-realmente existentes y las dependencias entre cambios.
-
-No representa una reserva efectiva de migraciones.
+Las migraciones 0006 y 0007 corresponden a Georef y Core; la 0008 al esquema estrella. El historial Git atribuye 0008 a Agustina y la implementación de Georef/Core a Cristian. Una numeración nueva se acuerda después de revisar `migrations/`; ningún número se reserva por aparecer en un ejemplo documental.
 
 Antes de comenzar una nueva migración:
 
@@ -1161,4 +1150,6 @@ A partir de este momento podrá iniciarse una nueva tarea.
 
 ## Coordinación
 
-Las migraciones y los componentes compartidos se coordinan antes de implementarse. Cristian Mansilla lidera la integración geográfica, la normalización de Core y el modelo analítico. Para seguridad y uso de IA, consultar [Contribuir](../CONTRIBUTING.md); para el estado de los datasets, [Fuentes de datos](data-sources.md).
+El plan original reservó 0006–0007 para Cristian y 0008 para Agustina. Los commits integrados confirman Georef/Core y el esquema estrella, mientras la carga de Analytics y el despliegue AWS requieren evidencia adicional. El PR de consultas SQL y README fue presentado por Fiorella aunque el plan inicial lo asignaba a Milo. Para revisiones, el plan indicaba Milo para Core, Cristian para Analytics, Agustina para infraestructura y Fiorella para entrega; la realización efectiva de esas revisiones debe comprobarse en Git o con el equipo. Los checkpoints de Crew Control (3, 4, 6, 7, 8, 9 y 10) no pueden darse por completados desde el repositorio.
+
+Las migraciones y los componentes compartidos se coordinan antes de implementarse. Cristian Mansilla lidera la integración geográfica, Core y la integración final con Analytics; Agustina tiene asignadas la carga, validación de Analytics y el dashboard; Fiorella, el despliegue AWS. Estas asignaciones no acreditan que las etapas pendientes estén terminadas. Para seguridad y uso de IA, consultar [Contribuir](../CONTRIBUTING.md); para el estado de los datasets, [Fuentes de datos](data-sources.md).

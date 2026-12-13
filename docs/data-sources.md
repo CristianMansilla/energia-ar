@@ -7,7 +7,7 @@ Este catálogo registra las fuentes, los 23 Excel disponibles y su prioridad doc
 | Fuente | Función | Estado |
 | --- | --- | --- |
 | CAMMESA | Información energética principal | 23 Excel disponibles; una ingesta validada |
-| Georef | Catálogo geográfico oficial complementario | Respaldo JSON disponible; integración pendiente |
+| Georef | Catálogo geográfico oficial complementario | JSON disponible; 24 jurisdicciones integradas en Core |
 | Open-Meteo | Información meteorológica complementaria | Ampliación posterior al MVP |
 
 Los Excel provienen de **un mismo proveedor**, CAMMESA, aunque sus estructuras y granularidades son distintas. La API de CAMMESA fue explorada y sus PDF sirven como referencia; ningún pipeline de API o PDF forma parte de la implementación actual. El consumo automatizado de APIs se evalúa después del MVP. Georef no aporta mediciones energéticas.
@@ -54,9 +54,9 @@ El [Data Profiling](data-profiling/hourly-demand-by-province.md) conserva la est
 
 Georef proporciona los códigos y nombres oficiales de 24 jurisdicciones argentinas. El respaldo validado se encuentra en `data/bronze/georef/json/provincias.json`; tiene 24 identificadores únicos. El endpoint de referencia es `https://apis.datos.gob.ar/georef/api/provincias?campos=id,nombre&max=24&orden=id`. Los códigos se conservan como cadenas para no perder ceros iniciales.
 
-Cristian Mansilla es el responsable actual de la integración geográfica mediante Georef. La tabla `core.provinces` ya existe; la ingesta del JSON y la asociación con registros energéticos están pendientes del MVP. El dataset CAM-001 contiene 22 series provinciales, por lo que su cobertura no equivale automáticamente al catálogo de 24 jurisdicciones. La ausencia de una jurisdicción no representa demanda cero y no se generan observaciones artificiales.
+Cristian Mansilla implementó la ingesta de Georef y la normalización de Core. El JSON validado cargó 24 jurisdicciones en `core.provinces`; `core.province_aliases` conserva 22 equivalencias con los nombres de CAMMESA. El dataset CAM-001 tiene 22 series, de modo que su cobertura no equivale al catálogo de 24 jurisdicciones. La ausencia de observaciones no representa demanda cero y no se generan registros artificiales. No se infiere la relación de Buenos Aires con CABA sin evidencia de la fuente.
 
-Durante la exploración del servicio se observaron interrupciones. La descarga automatizada debe manejar tiempos de espera, errores HTTP, validación de respuestas y conservación del respaldo; un error no debe sobrescribir un archivo local válido. Esta descarga todavía no está implementada. [Referencia oficial de Georef](https://www.argentina.gob.ar/georef).
+Durante la exploración del servicio se observaron interrupciones. La descarga automatizada debe manejar tiempos de espera, errores HTTP, validación de respuestas y conservación del respaldo; un error no debe sobrescribir un archivo local válido. La descarga automatizada todavía no está implementada. [Referencia oficial de Georef](https://www.argentina.gob.ar/georef).
 
 ## Open-Meteo
 
@@ -68,7 +68,7 @@ Los archivos originales se conservan sin edición bajo `data/bronze/<fuente>/<fo
 
 `metadata.source_files` identifica versiones por fuente, nombre y SHA-256; registra ruta, tamaño y fecha. `metadata.ingestion_runs` conserva el historial de ejecuciones. Los ID documentales de este catálogo son distintos de `source_id`, `file_id` y `run_id`. El registro del hash no sustituye la conservación de los bytes originales.
 
-Una nueva versión puede cambiar datos ya publicados. El pipeline actual registra y procesa versiones distintas, pero la consolidación de períodos superpuestos en Core y las actualizaciones incrementales de negocio siguen pendientes. Antes de publicar archivos o resultados derivados se verifican las condiciones de uso de cada fuente. Las credenciales y los datos cuya publicación no esté autorizada permanecen fuera del repositorio.
+Una nueva versión puede cambiar datos ya publicados. El pipeline actual registra y procesa versiones distintas, y Core selecciona la última observación de cada provincia, fecha y hora por `finished_at`, `run_id` y `staging_id`, preservando las observaciones no reemplazadas. La descarga y planificación periódica siguen pendientes. Antes de publicar archivos o resultados derivados se verifican las condiciones de uso de cada fuente. Las credenciales y los datos cuya publicación no esté autorizada permanecen fuera del repositorio.
 
 ## Estados y responsabilidades
 
@@ -84,4 +84,4 @@ Una nueva versión puede cambiar datos ya publicados. El pipeline actual registr
 | ANALÍTICO | Disponible para análisis |
 | BLOQUEADO | Dependencia o problema pendiente |
 
-Estos estados no son los estados de ejecución `RUNNING`, `SUCCESS`, `FAILED` y `SKIPPED` de PostgreSQL. Cristian desarrolló el pipeline de referencia y coordina Georef, Core y el modelo analítico. Los datasets de los demás integrantes todavía no están asignados definitivamente. Las responsabilidades concretas se acuerdan dentro del equipo.
+Estos estados no son los estados de ejecución `RUNNING`, `SUCCESS`, `FAILED` y `SKIPPED` de PostgreSQL. Cristian desarrolló el pipeline de referencia, Georef, Core y la orquestación. Agustina implementó la migración del esquema estrella y tiene asignada la carga de Analytics y el dashboard. Fiorella integró la configuración local de Metabase, el acceso de solo lectura y la guía de despliegue; AWS sigue sujeto a verificación. Las tareas originales de Milo sobre consultas y README no equivalen a autoría de los commits integrados, que Git atribuye a Fiorella.

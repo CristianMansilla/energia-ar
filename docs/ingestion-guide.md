@@ -445,10 +445,10 @@ NNNN_create_staging_<dataset>.sql
 Ejemplo ilustrativo:
 
 ```text
-0006_create_staging_monthly_generation.sql
+0009_create_staging_monthly_generation.sql
 ```
 
-El número 0006 es únicamente un ejemplo.
+El número 0009 es únicamente un ejemplo; comprobar las migraciones actuales y coordinar la numeración antes de crear una nueva.
 
 La numeración definitiva deberá acordarse previamente con
 el responsable de la arquitectura del proyecto.
@@ -503,7 +503,7 @@ granularidad real corresponde a fecha y entidad.
 Ejemplo desde PowerShell:
 
 ```powershell
-$migration = "migrations/0006_create_staging_monthly_generation.sql"
+$migration = "migrations/0009_create_staging_monthly_generation.sql"
 
 Get-Content -Raw -LiteralPath $migration |
     docker compose exec -T postgres psql `
@@ -1085,7 +1085,7 @@ pública definida por el pipeline.
 
 Consultar como referencia:
 
-[Guía de instalación — Ejecución del pipeline](getting-started.md#ejecutar-el-pipeline-de-referencia)
+[Guía de instalación — Ejecución del pipeline](getting-started.md#ejecutar-el-pipeline-hasta-core)
 
 Registrar:
 
@@ -1366,32 +1366,22 @@ cuando cumpla los siguientes criterios.
 - [ ] Revisión completada.
 - [ ] Cambios incorporados a main.
 
-## Integración posterior al pipeline
+## Georef, Core y comando de referencia
 
-Una vez incorporado el dataset a staging, los datos
-podrán utilizarse en etapas posteriores.
+El flujo actual no termina en Staging. `ingest_provinces` registra la versión SHA-256 del JSON oficial, valida exactamente 24 códigos y nombres, y carga `core.provinces` con auditoría e idempotencia. `load_cammesa_province_aliases` registra 22 equivalencias de nombres CAMMESA con códigos Georef en `core.province_aliases`; rechaza códigos oficiales faltantes y sólo actualiza equivalencias modificadas. No se infiere demanda cero para las jurisdicciones sin serie.
 
-```mermaid
-flowchart LR
-    A[Pipeline validado] --> B[Staging]
-    B --> C[Core]
-    C --> D[Data Warehouse]
-    D --> E[Dashboard]
+`transform_hourly_demand` selecciona registros de ejecuciones `SUCCESS` de CAMMESA y del pipeline correspondiente. Exige que todos los nombres tengan equivalencia, rechaza duplicados canónicos en una ejecución, elige la última versión por `finished_at`, `run_id` y `staging_id`, conserva observaciones no reemplazadas y usa `INSERT ... ON CONFLICT` para evitar escrituras idénticas. `core.hourly_demand.staging_id` conserva el linaje hacia Staging y Metadata. La [arquitectura](architecture.md#geografía-y-normalización-core) documenta transacción, bloqueo y claves.
+
+Desde la raíz del proyecto, con migraciones 0001–0008 y ambos archivos originales disponibles:
+
+```powershell
+uv run --locked python scripts/run_pipeline.py
+uv run --locked python scripts/run_pipeline.py --help
 ```
 
-Las etapas posteriores podrán incluir:
+El script acepta `--georef-file` y `--cammesa-file`, comprueba archivos y conectividad, y ejecuta Georef, CAMMESA, equivalencias y Core. Las dos últimas etapas comparten transacción; una falla devuelve código 1. La segunda ejecución de los archivos ya procesados registra `SKIPPED` y no reescribe Core si no cambió el origen. Se trata de una orquestación **manual hasta Core**: no ejecuta la carga o conciliación de Analytics y no sustituye un scheduler.
 
-- Normalización de entidades.
-- Integración con Georef.
-- Consolidación de versiones.
-- Resolución de claves de negocio.
-- Integración con otros datasets.
-- Modelado dimensional.
-- Generación de indicadores.
-- Visualizaciones.
-
-Estas actividades deberán coordinarse para mantener
-la consistencia del modelo general de EnergiaAR.
+La validación histórica con una única versión exitosa obtuvo 24 jurisdicciones, 22 equivalencias y 739.200 observaciones Core, sin diferencias de fecha, hora, demanda o mapeo frente a Staging. Al acumular versiones superpuestas, comparar todo Staging con Core deja de ser una regla válida: verificar el conjunto seleccionado por la transformación. Para un nuevo dataset, definir la clave natural, la política de versiones, el linaje y sus pruebas antes de diseñar la integración Core. Coordinar los cambios de Core y Analytics con sus responsables; no reutilizar directamente las reglas de demanda horaria para archivos de otra granularidad.
 
 ## Referencias
 
