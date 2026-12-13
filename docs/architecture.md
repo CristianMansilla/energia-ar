@@ -4,7 +4,7 @@ Esta guía describe el modelo implementado y el objetivo del MVP al 13 de diciem
 
 ## Flujo implementado y objetivo
 
-`Bronze → Extractores Python → Metadata / Staging → Core → Analytics → Metabase → AWS` es el recorrido objetivo. Hasta **Core** existe un comando ejecutable y validado con datos reales. Las tablas de Analytics existen, pero su carga y conciliación no figuran publicadas en esta revisión; las consultas SQL del dashboard existen, mientras que el dashboard y EC2 no son verificables desde Git.
+`Bronze → Extractores Python → Metadata / Staging → Core → Analytics → Metabase → AWS` es el recorrido objetivo. El comando principal llega hasta **Core**. La carga y conciliación horaria de Analytics están publicadas como [scripts SQL independientes](../sql/analytics/load_star_schema.sql), y el [Balance Mensual](monthly-balance-pipeline.md) tiene comandos independientes hasta Analytics. Ambos modelos se validaron con datos reales en una base aislada; el dashboard y EC2 no son verificables desde Git.
 
 `Bronze` conserva los archivos originales. `Silver` comprende validación, Staging y normalización Core. `Gold` corresponde al esquema estrella y los indicadores. Los nombres de capas no exigen tres almacenamientos físicos separados.
 
@@ -19,7 +19,7 @@ flowchart LR
     S --> T[Equivalencias y transformación]
     P --> T
     T --> C[(core.hourly_demand)]
-    C -. carga pendiente .-> A[(analytics: esquema estrella)]
+    C -->|script SQL independiente| A[(analytics: esquema estrella)]
     A -. consultas disponibles .-> D[Dashboard Metabase pendiente]
     D -. despliegue por verificar .-> W[AWS EC2]
 ```
@@ -86,7 +86,7 @@ La migración [0008](../migrations/0008_create_analytics_star_schema.sql) crea t
 
 `season` usa estaciones del hemisferio sur: verano (diciembre–febrero), otoño (marzo–mayo), invierno (junio–agosto) y primavera (septiembre–noviembre). `time_band` es la columna de franja horaria, no `day_period`. `is_weekend` distingue sábado y domingo; no implementa feriados ni un concepto completo de día hábil. La dimensión provincial puede incluir jurisdicciones sin hechos; eso no crea demanda cero.
 
-La desnormalización precalcula atributos de fecha/hora y reúne nombres oficiales y de CAMMESA en dimensiones para simplificar agrupaciones. La **estructura** está implementada, pero en esta revisión no existe `sql/analytics/` ni scripts publicados para poblarla o conciliar Core–Analytics. Las nueve [consultas del dashboard](dashboard-queries.sql) dependen de esos datos. La igualdad de Core y Analytics y el dashboard construido siguen pendientes de validación.
+La desnormalización precalcula atributos de fecha/hora y reúne nombres oficiales y de CAMMESA en dimensiones para simplificar agrupaciones. [La carga](../sql/analytics/load_star_schema.sql) puebla dimensiones y hechos desde Core; [la conciliación](../sql/analytics/validate_analytics.sql) comprueba conteo y suma total. Ejecutarlas en una misma transacción permite revertir la carga si falla la conciliación. En una base aislada también se comprobó la correspondencia de las 739.200 observaciones por provincia, fecha, hora y valor. La recarga horaria trunca y vuelve a insertar sus hechos: conserva el resultado lógico, pero realiza escrituras en cada ejecución. Las nueve [consultas del dashboard](dashboard-queries.sql) dependen de esos datos; el dashboard construido sigue pendiente de verificación.
 
 ## Dashboard y preguntas de negocio
 
@@ -102,6 +102,6 @@ El despliegue previsto expone Metabase por **HTTP** si se sigue esa guía; restr
 
 ## Límites técnicos y evolución
 
-Las pruebas de concurrencia entre procesos, la recuperación de ejecuciones `RUNNING` abandonadas y un gestor de migraciones con historial y checksums siguen pendientes. El mapeo de 22 nombres geográficos está fijado en código y requiere revisión si cambia la fuente. El comando manual no es un scheduler. La estructura Analytics sin población ni validación no completa aún el flujo vertical del MVP.
+Las pruebas de concurrencia entre procesos, la recuperación de ejecuciones `RUNNING` abandonadas y un gestor de migraciones con historial y checksums siguen pendientes. El mapeo de 22 nombres geográficos está fijado en código y requiere revisión si cambia la fuente. El comando manual no es un scheduler; la carga Analytics horaria se invoca aparte.
 
 También quedan por definir una política de precisión de negocio y la interpretación temporal de la hora 24 para indicadores que requieran timestamps. La detección sistemática de períodos faltantes, la cuarentena de registros inválidos, las actualizaciones programadas y el monitoreo centralizado son posibles mejoras posteriores; no forman parte del flujo publicado.

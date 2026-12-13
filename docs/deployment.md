@@ -339,7 +339,7 @@ SELECT count(*) FROM analytics.fact_hourly_demand;
 SQL
 ```
 
-La validación histórica de Core con los archivos de referencia obtuvo 24, 22 y 739.200 filas, respectivamente. Una tabla de hechos vacía es esperable mientras falte su carga. En esta revisión **no existe** `sql/analytics/validate_analytics.sql`; la conciliación Core–Analytics sigue pendiente y no debe omitirse para dar el MVP por completo.
+La validación histórica de Core con los archivos de referencia obtuvo 24, 22 y 739.200 filas, respectivamente. Una tabla de hechos vacía es esperable antes de ejecutar [la carga Analytics](../sql/analytics/load_star_schema.sql). Ejecutar esa carga y [su conciliación](../sql/analytics/validate_analytics.sql) en una misma transacción; el script de conciliación comprueba conteo y suma total. La validación completa por provincia, fecha, hora y valor se realizó además en una base aislada, no en la instancia de despliegue.
 
 El script de solo lectura debe mostrar `t | t | f | f | f | f` para conexión, uso de Analytics, creación y uso de los otros schemas. Comprobar además desde la red Docker que el rol puede consultar Analytics y recibe denegación en Core, Metadata y Staging. Evitar mostrar la contraseña durante la comprobación.
 
