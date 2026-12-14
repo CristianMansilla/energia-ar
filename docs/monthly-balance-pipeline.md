@@ -28,7 +28,7 @@ erDiagram
     CORE_MONTHLY_BALANCE_VALUES ||--o| FACT_MONTHLY_BALANCE : core_balance_value_id
 ```
 
-El valor puede ser negativo si CAMMESA lo publica como ajuste o intercambio; la ausencia de un valor se rechaza y nunca se convierte en cero. El período se guarda como `DATE` con día 1, sin inventar fechas diarias. No se añadieron provincias ni claves geográficas: este archivo es un balance agregado sin entidades territoriales. En Core la observación tiene FK a métrica y fecha escalar, sin una entidad de período separada. En Analytics, la tabla de hechos sí materializa una relación N:N entre mes y métrica mediante dos FK y una clave primaria compuesta. Es una asociación natural de los datos, pero pertenece al modelo dimensional y no se presenta como una segunda relación N:N física del modelo transaccional.
+El valor puede ser negativo si CAMMESA lo publica como ajuste o intercambio; la ausencia de un valor se rechaza y nunca se convierte en cero. El período se guarda como `DATE` con día 1, sin inventar fechas diarias. No se añadieron provincias ni claves geográficas: este archivo es un balance agregado sin entidades territoriales. En Core la observación tiene FK a métrica y fecha escalar, sin una entidad de período separada. En Analytics, cada hecho conserva las claves de mes y métrica definidas por sus dimensiones.
 
 ## Extracción, auditoría e idempotencia
 

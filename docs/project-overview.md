@@ -20,9 +20,9 @@ La arquitectura objetivo utiliza PostgreSQL para Metadata, Staging, Core y Analy
 
 La ingesta CAMMESA y Georef, las 22 equivalencias y la normalización hacia Core están implementadas y fueron validadas con datos reales. Una validación histórica desde una base temporal vacía cargó 24 jurisdicciones y 739.200 observaciones Core; una segunda ejecución omitió las ingestas y evitó escrituras Core. Los tiempos locales fueron 32,22 s y 6,55 s. Las migraciones 0001–0008 se aplicaron en esa validación; la base temporal luego se eliminó y la base principal se conservó.
 
-La migración 0008 implementa las **tablas** del esquema estrella. En esta revisión no aparecen scripts de población o conciliación de Analytics; el comando principal termina en Core. Hay nueve consultas SQL para Metabase, pero el dashboard construido, el acceso externo y un despliegue EC2 no son verificables desde el repositorio. La guía de despliegue describe el procedimiento previsto, no un hecho consumado.
+Las migraciones 0008–0010 implementan los modelos Analytics horario y mensual. La [carga y conciliación horaria](../sql/analytics/load_star_schema.sql) y el [pipeline mensual](monthly-balance-pipeline.md) están publicados; el comando principal sigue terminando en Core horario. El [smoke test local](validation/infrastructure-smoke-test.md) comprobó ambos modelos y una visualización de prueba en Metabase. Los dashboards definitivos, el acceso docente y un despliegue EC2 no están verificados.
 
-La medición proporcionada al 13 de diciembre registra 262 pruebas aprobadas y 99,29 % de cobertura del paquete `energia_ar`, incluidas ramas. Es evidencia histórica y se distingue de cualquier suite ejecutada durante esta auditoría.
+La validación de código anterior a esta actualización documental registró 285 pruebas aprobadas sin omisiones locales y 95,81 % de cobertura del paquete `energia_ar`, incluidas ramas. [CI](technical-debt.md) aún omite las pruebas mensuales de integración; estas cifras no corresponden a una ejecución nueva durante la redacción.
 
 ## Equipo y responsabilidades
 
@@ -30,6 +30,6 @@ El equipo actual es de cuatro personas: Cristian Mansilla, Agustina Aylen Solis,
 
 ## Límites y ampliaciones
 
-El MVP requiere completar la población y validación de Analytics, configurar las nueve visualizaciones en Metabase, comprobar los filtros, el despliegue AWS y el acceso de los docentes. Crew Control, el video y la entrega final requieren verificación fuera de Git. El cronograma original de viernes a lunes es una planificación; sus hitos no se dan por completados por la sola integración de Pull Requests.
+El MVP requiere construir y comprobar las visualizaciones y filtros definitivos de Metabase, el despliegue AWS y el acceso de los docentes. La población y conciliación de Analytics ya se validaron localmente. Crew Control, el video y la entrega final requieren verificación fuera de Git. El cronograma original de viernes a lunes es una planificación; sus hitos no se dan por completados por la sola integración de Pull Requests.
 
-Generación, precios, intercambios, clima, actualizaciones programadas, Airflow, S3, mapas geográficos avanzados, dominio propio, HTTPS y monitoreo avanzado son posibles ampliaciones posteriores. Los archivos originales y secretos no se publican en Git. El Zero-Spend Budget y las alertas son controles de aviso, no límites automáticos de gasto.
+Generación, precios, intercambios, clima, actualizaciones programadas, Airflow, S3, mapas geográficos avanzados, dominio propio y monitoreo avanzado son posibles ampliaciones posteriores. Para publicar Metabase y usar credenciales reales desde fuera se requiere HTTPS o acceso privado; el smoke test fue local. Los archivos originales y secretos no se publican en Git. El Zero-Spend Budget y las alertas son controles de aviso, no límites automáticos de gasto.

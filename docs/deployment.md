@@ -1,6 +1,6 @@
 # Despliegue en AWS (EC2 + Metabase)
 
-Esta guía describe un **procedimiento previsto**, no un despliegue verificado. El repositorio define PostgreSQL y, mediante el perfil opcional `metabase`, Metabase y su base interna. El comando publicado ejecuta ingestas y Core; la población de Analytics y el dashboard aún requieren trabajo. La elegibilidad y los costos de AWS se comprueban en la cuenta antes de aprovisionar.
+Esta guía describe un **procedimiento previsto para AWS**, no un despliegue verificado. La [validación funcional local](validation/infrastructure-smoke-test.md) comprobó PostgreSQL, Metabase y los dos modelos Analytics en un proyecto Compose aislado. El comando principal llega hasta Core horario; las cargas Analytics y Balance Mensual se ejecutan por separado. Los dashboards definitivos, la capacidad de una instancia EC2 y el acceso docente siguen pendientes.
 
 Nunca se escriben en esta guía ni en el repositorio la IP, el link, los usuarios ni las contraseñas reales. Se usan placeholders:
 
@@ -18,7 +18,7 @@ Las credenciales reales se comparten solo por el canal privado del equipo (tarea
 
 ```mermaid
 flowchart LR
-    U[Navegador] -->|"puerto 4000"| MB[Metabase]
+    U[Navegador por túnel SSH] -->|"puerto 4000"| MB[Metabase]
     A[Administración] -->|"SSH, puerto 22, solo TU_IP"| EC2
     subgraph EC2["Objetivo: EC2 · Amazon Linux 2023"]
         MB --> MBDB[(metabase-db: configuración de Metabase)]
@@ -27,7 +27,7 @@ flowchart LR
     end
 ```
 
-- En el despliegue objetivo, Metabase sería el único servicio publicado a internet (puerto configurable, 4000 por defecto). No se verificó un servicio público activo.
+- En el despliegue objetivo, Metabase escucha en el puerto configurable 4000 por defecto. Inicialmente se mantiene en `127.0.0.1` y se accede mediante túnel SSH; publicarlo requiere resolver antes HTTPS o un acceso privado para quienes lo usarán. No se verificó un servicio público activo.
 - PostgreSQL publica el puerto solo en `127.0.0.1` de la instancia: no es accesible desde afuera.
 - Metabase guarda su configuración (usuarios, dashboards) en una base propia, `metabase-db`, sin puerto publicado.
 - El script `create_readonly_user.sql` prepara un rol que sólo lee `analytics`; comprobar sus permisos efectivos en la instancia antes de conectar Metabase.
@@ -36,9 +36,9 @@ flowchart LR
 
 Antes de crear recursos, revisar en la propia cuenta la elegibilidad vigente de EC2, EBS, IPv4 pública y créditos. La etiqueta «Free tier eligible» y el saldo de créditos **no garantizan costo cero** durante toda la evaluación. Consultar la [documentación de EC2 Free Tier](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html) y los importes efectivos en Billing. No asumir que la cuenta, región, tipo de instancia o recursos accesorios tienen las mismas condiciones que las previstas en el plan original.
 
-La configuración objetivo usa una sola región, una instancia con memoria suficiente para PostgreSQL y Metabase, un volumen EBS y sin servicios adicionales salvo necesidad justificada. Comprobar el costo estimado, el modo de créditos de CPU de instancias T, la IPv4 pública y el almacenamiento antes de confirmar. Revisar Billing y créditos durante la operación. Un presupuesto envía avisos y **no detiene automáticamente los cargos**.
+La configuración objetivo usa una sola región, una instancia con memoria suficiente para PostgreSQL y Metabase, un volumen EBS y sin servicios adicionales salvo necesidad justificada. Comprobar el costo estimado, el modo de créditos de CPU de instancias T, la [IPv4 pública](https://aws.amazon.com/vpc/pricing/) y el almacenamiento antes de confirmar. Las instancias T3 pueden iniciar en modo Unlimited por defecto; confirmar explícitamente **Standard** para el plan de control de costos y revisar la [documentación de créditos](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-unlimited-mode-concepts.html). Revisar Billing y créditos durante la operación. [AWS advierte](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html) que los avisos de presupuesto pueden llegar después del cargo: **no detienen automáticamente los gastos**.
 
-El acceso público descrito en esta guía usa **HTTP sin cifrado TLS**. SSH restringido y PostgreSQL no público no protegen las credenciales del navegador en tránsito. Evaluar HTTPS o un acceso privado antes de tratarlo como despliegue seguro para producción.
+Publicar Metabase por **HTTP sin TLS** expondría credenciales del navegador en tránsito. El acceso administrativo inicial de esta guía usa un túnel SSH. Para acceso docente externo, definir HTTPS o un acceso privado antes de introducir credenciales reales por una conexión pública. La prueba local con SSL desactivado se limitó a la red Docker de ese equipo; no demuestra seguridad de un servicio público.
 
 ## 2. Cuenta: MFA en root y usuario IAM
 
@@ -59,7 +59,7 @@ Para que el usuario IAM pueda ver Billing y Budgets:
 
 1. Consola → **IAM** → **Users** → **Create user**.
 2. User name: `<USUARIO_IAM>`. Marcar **Provide user access to the AWS Management Console** → *I want to create an IAM user* → contraseña personalizada.
-3. Permissions: **Attach policies directly** → `AdministratorAccess`. Es una cuenta de un solo administrador y hace falta acceso a EC2 y Budgets. No crear access keys: no se usan.
+3. Permissions: **Attach policies directly** → `AdministratorAccess` según el plan académico de un solo administrador. Este permiso es amplio; revisar una política más limitada para un uso prolongado o de producción. No crear access keys: no se usan.
 4. **Create user** y guardar el *Console sign-in URL* (`https://<ID_CUENTA>.signin.aws.amazon.com/console`).
 5. Cerrar sesión de root e ingresar con el usuario IAM.
 6. Menú de la cuenta → **Security credentials** → **Assign MFA device** → *Authenticator app*.
@@ -100,7 +100,7 @@ Región: **us-east-1**.
 | Type | Port | Source | Uso |
 | --- | --- | --- | --- |
 | SSH | 22 | **My IP** (`<TU_IP>/32`) | Administración |
-| Custom TCP | 4000 | `0.0.0.0/0` | Metabase |
+| Custom TCP | 4000 | Sin regla al inicio | Abrir sólo después de definir acceso seguro a Metabase |
 
 4. Outbound rules: dejar la regla por defecto.
 5. **Create security group**.
@@ -115,7 +115,7 @@ SSH va a dejar de conectar (timeout). Para actualizar la regla:
 2. En la regla SSH, Source → **My IP** (la consola completa la IP actual).
 3. **Save rules**.
 
-Si Metabase está desplegado, el acceso por 4000 no depende de la IP del administrador; la regla SSH sí. Publicar 4000 en `0.0.0.0/0` permite llegar desde cualquier origen y requiere evaluar el riesgo.
+Con Metabase ligado a `127.0.0.1`, el acceso administrativo usa SSH y depende de la IP autorizada para el puerto 22. Abrir 4000 en `0.0.0.0/0` permitiría conexiones desde cualquier origen; hacerlo sólo después de configurar HTTPS u otro acceso seguro y comprobar permisos.
 
 ## 6. Instancia EC2
 
@@ -180,14 +180,20 @@ docker compose version
 
 ### 7.3 Swap de 2 GB persistente
 
-Con 2 GB de RAM, el swap evita que el sistema mate procesos cuando Metabase y el pipeline coinciden:
+El swap puede mitigar picos de memoria, pero no reemplaza RAM ni garantiza que Metabase y las cargas funcionen simultáneamente en una instancia de 2 GiB. Crear el archivo una sola vez y evitar entradas duplicadas en `/etc/fstab`:
 
 ```bash
-sudo dd if=/dev/zero of=/swapfile bs=1M count=2048 status=progress
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+if [ ! -e /swapfile ]; then
+  sudo dd if=/dev/zero of=/swapfile bs=1M count=2048 status=progress
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile
+fi
+if ! sudo swapon --noheadings --raw --output NAME | grep -Fxq /swapfile; then
+  sudo swapon /swapfile
+fi
+if ! grep -Eq '^/swapfile[[:space:]]+none[[:space:]]+swap[[:space:]]' /etc/fstab; then
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+fi
 free -h
 ```
 
@@ -219,33 +225,52 @@ cd energia-ar
 
 Para probar una rama antes del merge: `git switch <rama>`. Para actualizar después de un merge: `git switch main && git pull`.
 
-### 8.2 Crear el .env con contraseñas nuevas
+### 8.2 Crear el .env con secretos separados
 
 ```bash
+[ ! -e .env ] || { echo '.env ya existe; no sobrescribir'; exit 1; }
 cp .env.example .env
 chmod 600 .env
+uv run --locked python - <<'PY'
+from pathlib import Path
+from secrets import token_hex
 
-for var in POSTGRES_PASSWORD POSTGRES_READONLY_PASSWORD METABASE_DB_PASSWORD; do
-  sed -i "s|^${var}=.*|${var}=$(openssl rand -base64 24 | tr -d '/+=')|" .env
+path = Path('.env')
+lines = path.read_text(encoding='utf-8').splitlines()
+secret_names = {
+    'POSTGRES_PASSWORD',
+    'POSTGRES_READONLY_PASSWORD',
+    'METABASE_DB_PASSWORD',
+    'METABASE_ENCRYPTION_SECRET_KEY',
+}
+seen = set()
+for index, line in enumerate(lines):
+    name, separator, _ = line.partition('=')
+    if separator and name in secret_names:
+        lines[index] = f'{name}={token_hex(32)}'
+        seen.add(name)
+if seen != secret_names:
+    raise SystemExit('Faltan variables de secretos en .env.example')
+path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+print('Secretos configurados: nombres verificados; valores ocultos')
+PY
+
+# Verificar presencia sin imprimir valores.
+for var in POSTGRES_PASSWORD POSTGRES_READONLY_PASSWORD METABASE_DB_PASSWORD METABASE_ENCRYPTION_SECRET_KEY; do
+  grep -Eq "^${var}=.+" .env || { echo "Falta $var"; exit 1; }
 done
-
-sed -i 's|^#COMPOSE_PROFILES=.*|COMPOSE_PROFILES=metabase|' .env
-sed -i 's|^METABASE_BIND_ADDRESS=.*|METABASE_BIND_ADDRESS=0.0.0.0|' .env
-
-grep -v PASSWORD .env
-grep -c change_me .env
+if grep -q 'change_me' .env; then echo 'Queda un placeholder en .env'; exit 1; fi
 ```
 
-- Cada contraseña se genera con `openssl rand -base64 24`. El `tr` quita `/`, `+` y `=` para evitar problemas al copiarlas.
-- `grep -c change_me .env` debe devolver `0`.
-- `COMPOSE_PROFILES=metabase` hace que `docker compose up` levante también Metabase.
-- Sin ese perfil, `docker compose up` levanta solo `postgres`. Para un entorno local que usa únicamente PostgreSQL, las variables `METABASE_*` no necesitan configurarse; `POSTGRES_READONLY_PASSWORD` se configura cuando se vaya a ejecutar el script del usuario de solo lectura. Las variables `POSTGRES_*` de la base principal sí deben estar configuradas.
-- `METABASE_BIND_ADDRESS=0.0.0.0` publica el 4000 hacia afuera. El Security Group decide quién llega.
-- Guardar las contraseñas en un gestor de contraseñas; no mostrarlas en terminal, logs ni capturas. La de `POSTGRES_READONLY_PASSWORD` se usa al conectar Metabase.
+- El script usa `secrets.token_hex(32)` para generar valores independientes y no los imprime. Guardar las tres contraseñas y `METABASE_ENCRYPTION_SECRET_KEY` en un gestor de secretos antes de depender de ese entorno; conservar la misma clave de cifrado al restaurar la configuración de Metabase.
+- Activar el perfil con `docker compose --profile metabase ...` o definiendo `COMPOSE_PROFILES=metabase`. Sin perfil, `docker compose up` sólo inicia `postgres`; en ese uso local no se necesitan las variables `METABASE_*`. `POSTGRES_READONLY_PASSWORD` se necesita al ejecutar el script del rol, y las variables `POSTGRES_*` de la base principal sí deben configurarse.
+- `METABASE_BIND_ADDRESS=127.0.0.1` y `METABASE_PORT=4000` son los valores iniciales. `METABASE_JAVA_OPTS=-Xmx768m` limita el heap, no toda la memoria de Metabase. `POSTGRES_PORT` controla el puerto del host para PostgreSQL; dentro de Docker sigue siendo 5432.
+- `POSTGRES_DB`, `POSTGRES_USER` y `POSTGRES_PASSWORD` son obligatorios para `postgres`; `POSTGRES_HOST` y `POSTGRES_PORT` configuran al cliente Python. `POSTGRES_READONLY_PASSWORD` se necesita al ejecutar el script del rol. `METABASE_DB_NAME`, `METABASE_DB_USER`, `METABASE_DB_PASSWORD` y `METABASE_ENCRYPTION_SECRET_KEY` se configuran al activar Metabase; nombre y usuario de la base interna tienen valores predeterminados en Compose, pero la contraseña y la clave deben conservarse.
+- No mostrar secretos en terminal, logs ni capturas. El administrador de Metabase, el administrador PostgreSQL, `energia_ar_readonly` y el usuario de `metabase-db` son identidades distintas.
 
-PostgreSQL toma `POSTGRES_PASSWORD` y `METABASE_DB_PASSWORD` solo la primera vez que crea su volumen. Cambiarlas después en el `.env` no cambia la contraseña real de la base.
+PostgreSQL toma `POSTGRES_PASSWORD` y `METABASE_DB_PASSWORD` solo la primera vez que crea cada volumen. Cambiarlas después en `.env` no cambia la contraseña real de esas bases. En desarrollo local basta el servicio `postgres`; el smoke test usó un proyecto, base, puertos, volúmenes y secretos separados; EC2 requerirá secretos propios persistentes. No reutilizar el `.env` de otro entorno.
 
-### 8.3 Subir el Excel y el JSON (scp desde Windows)
+### 8.3 Subir los tres archivos Bronze (scp desde Windows)
 
 Los archivos no están en Git. Desde PowerShell en la PC local:
 
@@ -255,6 +280,7 @@ $key = "$env:USERPROFILE\.ssh\energia-ar.pem"
 ssh -i $key ec2-user@<IP> "mkdir -p energia-ar/data/bronze/cammesa/excel energia-ar/data/bronze/georef/json"
 
 scp -i $key "C:\ruta\a\Demanda Horaria por Provincia.xlsx" ec2-user@<IP>:energia-ar/data/bronze/cammesa/excel/
+scp -i $key "C:\ruta\a\Balance Mensual.xlsx" ec2-user@<IP>:energia-ar/data/bronze/cammesa/excel/
 scp -i $key "C:\ruta\a\provincias.json" ec2-user@<IP>:energia-ar/data/bronze/georef/json/
 ```
 
@@ -262,32 +288,35 @@ Verificar que llegaron completos, comparando los hashes:
 
 ```powershell
 Get-FileHash "C:\ruta\a\Demanda Horaria por Provincia.xlsx" -Algorithm SHA256
+Get-FileHash "C:\ruta\a\Balance Mensual.xlsx" -Algorithm SHA256
+Get-FileHash "C:\ruta\a\provincias.json" -Algorithm SHA256
 ```
 
 ```bash
-sha256sum ~/energia-ar/data/bronze/cammesa/excel/*.xlsx ~/energia-ar/data/bronze/georef/json/*.json
+sha256sum \
+  ~/energia-ar/data/bronze/cammesa/excel/'Demanda Horaria por Provincia.xlsx' \
+  ~/energia-ar/data/bronze/cammesa/excel/'Balance Mensual.xlsx' \
+  ~/energia-ar/data/bronze/georef/json/provincias.json
 ```
 
 ## 9. Levantar los servicios
 
-En la EC2, dentro de `~/energia-ar`:
+En la EC2, dentro de `~/energia-ar`, iniciar primero PostgreSQL. Metabase se inicia después de las cargas para reducir la presión de memoria:
 
 ```bash
-docker compose up -d --wait --wait-timeout 600
+docker compose up -d --wait --wait-timeout 600 postgres
 docker compose ps
 ```
 
-Deben aparecer `postgres`, `metabase-db` y `metabase` como `healthy`. La primera vez Metabase tarda entre 1 y 3 minutos.
-
-Comprobar desde otra red (por ejemplo, el celular con datos móviles): `http://<IP>:4000`.
+En este punto debe aparecer `postgres` como `healthy`. El smoke test local sí arrancó los tres servicios juntos; este orden de despliegue evita mantener Metabase activo durante las cargas iniciales en una instancia de memoria limitada.
 
 ## 10. Cargar los datos
 
-Orden: migraciones → usuario de solo lectura → comando único → validación.
+Orden: migraciones → Core horario → carga y conciliación horaria → Core mensual → Analytics y conciliación mensual → usuario readonly → Metabase. El [smoke test local](validation/infrastructure-smoke-test.md) verificó funcionalmente el recorrido; no se ejecutó aún en AWS.
 
 ### 10.1 Migraciones
 
-El comando `scripts/run_pipeline.py` **no aplica migraciones**. Aplicar 0001–0008 en orden antes de ejecutarlo.
+El comando `scripts/run_pipeline.py` **no aplica migraciones**. Aplicar **0001–0010** en orden antes de ejecutar cualquier pipeline.
 
 Aplicarlas una sola vez, en orden, sobre la base nueva. No hay un registro de migraciones aplicadas, así que no se repiten sobre una base existente: después de un `git pull` se aplican solo las nuevas.
 
@@ -295,59 +324,110 @@ Aplicarlas una sola vez, en orden, sobre la base nueva. No hay un registro de mi
 for migration in migrations/*.sql; do
   echo "Applying $migration"
   docker compose exec -T postgres sh -c \
-    'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' \
     < "$migration" || exit 1
 done
 ```
 
-### 10.2 Usuario de solo lectura
+`-f -` hace que `psql` trate la entrada estándar como archivo; así `--single-transaction` envuelve **cada migración** en su propia transacción, según el [contrato de `psql`](https://www.postgresql.org/docs/current/app-psql.html). Las migraciones 0001–0010 no contienen `BEGIN`/`COMMIT` propios. No volver a ejecutar el bucle completo sobre una base existente: registrar qué archivos se aplicaron y ejecutar sólo los nuevos tras revisar sus dependencias. El repositorio aún no tiene una tabla de historial de migraciones.
 
-`scripts/create_readonly_user.sql` se ejecuta manualmente después de las migraciones; el comando único del pipeline no lo llama. La migración 0008 crea cuatro tablas persistentes de `analytics`; sus scripts de población aún no figuran publicados. El script concede `SELECT` sobre las tablas existentes y *default privileges* para las futuras que cree el mismo rol. También permite rotar la contraseña al volver a ejecutarlo. Verificar los permisos efectivos antes de usar Metabase.
+### 10.2 Demanda horaria hasta Core
+
+Instalar dependencias y ejecutar el flujo manual de Georef, CAMMESA, equivalencias y Core desde el host:
+
+```bash
+uv sync --locked || exit 1
+uv run --locked python scripts/run_pipeline.py || exit 1
+```
+
+El comando acepta `--georef-file` y `--cammesa-file` para rutas distintas, pero no aplica migraciones, no carga Analytics ni ejecuta Balance Mensual. Una falla detiene el procedimiento; revisar `metadata.ingestion_runs` antes de continuar.
+
+### 10.3 Analytics horario y conciliación
+
+Ejecutar los dos SQL publicados **en una misma transacción**; si la conciliación falla, se revierte también la carga. El SQL valida conteo y suma total, no todas las claves fila por fila.
+
+```bash
+set -o pipefail
+test -r sql/analytics/load_star_schema.sql &&
+  test -r sql/analytics/validate_analytics.sql || exit 1
+cat sql/analytics/load_star_schema.sql sql/analytics/validate_analytics.sql |
+  docker compose exec -T postgres sh -c \
+    'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' || exit 1
+```
+
+La carga horaria usa `TRUNCATE` seguido de `INSERT` dentro de esta transacción: una reejecución conserva el resultado lógico, pero reescribe hechos y puede bloquear lecturas. La validación por provincia, fecha, hora y valor se comprobó en una base aislada; el script publicado sólo comprueba conteo y suma.
+
+### 10.4 Balance Mensual hasta Analytics
+
+El dataset mensual es independiente del Core horario, aunque se ejecute después en esta secuencia. Su comando hasta Core acepta `--file`; la carga Analytics es otro comando. La conciliación mensual es un informe SQL: **inspeccionar** sus columnas de diferencias, pues no lanza una excepción por cualquier diferencia detectada.
+
+```bash
+uv run --locked python scripts/run_monthly_balance_pipeline.py \
+  --file 'data/bronze/cammesa/excel/Balance Mensual.xlsx' || exit 1
+uv run --locked python scripts/run_monthly_balance_analytics.py || exit 1
+docker compose exec -T postgres sh -c \
+  'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' \
+  < sql/monthly_balance/validate.sql || exit 1
+```
+
+### 10.5 Usuario de solo lectura y verificaciones
+
+`scripts/create_readonly_user.sql` se ejecuta manualmente tras las migraciones y cargas; ningún pipeline lo llama. Concede `SELECT` sobre las siete tablas Analytics actuales y privilegios predeterminados para futuras tablas creadas por el mismo rol. Reaplicarlo también permite rotar la contraseña; verificar después los permisos efectivos. Si otro rol crea tablas, revisar sus grants.
 
 ```bash
 docker compose exec -T postgres sh -c \
-  'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-  < scripts/create_readonly_user.sql
-```
+  'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' \
+  < scripts/create_readonly_user.sql || exit 1
 
-La última consulta del script debe mostrar `t | t | f | f | f | f`.
-
-Las *default privileges* se aplican sólo a tablas creadas por el rol que ejecuta el script (`POSTGRES_USER` en este procedimiento). Si otro rol crea tablas de Analytics, revisar sus permisos.
-
-### 10.3 Comando publicado hasta Core
-
-Instalar las dependencias y ejecutar el flujo manual de Georef, CAMMESA, equivalencias y Core:
-
-```bash
-uv sync --locked
-uv run --locked python scripts/run_pipeline.py
-```
-
-El comando comprueba archivos y conectividad; admite `--georef-file`, `--cammesa-file` y `--help`. No carga Analytics ni configura Metabase. En una instancia con memoria ajustada, se puede detener Metabase antes de la carga con `docker compose stop metabase` y volver a iniciarlo al terminar con `docker compose start metabase`; comprobar luego `docker compose ps`.
-
-### 10.4 Validación de Core y permisos
-
-El comando principal termina en Core. Consultar los conteos reales sin asumir que Analytics ya contiene hechos:
-
-```bash
 docker compose exec -T postgres sh -c \
   'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
-SELECT count(*) FROM core.provinces;
-SELECT count(*) FROM core.province_aliases;
-SELECT count(*) FROM core.hourly_demand;
-SELECT count(*) FROM analytics.fact_hourly_demand;
+SELECT count(*) AS provincias FROM core.provinces;
+SELECT count(*) AS alias FROM core.province_aliases;
+SELECT count(*) AS core_horario FROM core.hourly_demand;
+SELECT count(*) AS hechos_horarios FROM analytics.fact_hourly_demand;
+SELECT count(*) AS core_mensual FROM core.monthly_balance_values;
+SELECT count(*) AS hechos_mensuales FROM analytics.fact_monthly_balance;
+SELECT count(*) AS fechas FROM analytics.dim_date;
+SELECT count(*) AS horas FROM analytics.dim_hour;
+SELECT count(*) AS provincias_dim FROM analytics.dim_province;
+SELECT count(*) AS meses FROM analytics.dim_monthly_balance_month;
+SELECT count(*) AS metricas FROM analytics.dim_monthly_balance_metric;
+SELECT has_schema_privilege('energia_ar_readonly', 'analytics', 'USAGE') AS analytics_usage,
+       has_schema_privilege('energia_ar_readonly', 'core', 'USAGE') AS core_usage,
+       has_table_privilege('energia_ar_readonly', 'analytics.fact_hourly_demand', 'SELECT') AS select_horario,
+       has_table_privilege('energia_ar_readonly', 'analytics.fact_monthly_balance', 'SELECT') AS select_mensual,
+       has_table_privilege('energia_ar_readonly', 'analytics.fact_hourly_demand', 'INSERT') AS insert_horario;
 SQL
+
+docker compose ps
 ```
 
-La validación histórica de Core con los archivos de referencia obtuvo 24, 22 y 739.200 filas, respectivamente. Una tabla de hechos vacía es esperable antes de ejecutar [la carga Analytics](../sql/analytics/load_star_schema.sql). Ejecutar esa carga y [su conciliación](../sql/analytics/validate_analytics.sql) en una misma transacción; el script de conciliación comprueba conteo y suma total. La validación completa por provincia, fecha, hora y valor se realizó además en una base aislada, no en la instancia de despliegue.
-
-El script de solo lectura debe mostrar `t | t | f | f | f | f` para conexión, uso de Analytics, creación y uso de los otros schemas. Comprobar además desde la red Docker que el rol puede consultar Analytics y recibe denegación en Core, Metadata y Staging. Evitar mostrar la contraseña durante la comprobación.
+Con los archivos de referencia, esperar 24 jurisdicciones, 22 alias, 739.200 Core y hechos horarios, 506 Core y hechos mensuales; dimensiones horarias de 1.400 fechas, 24 horas y 24 jurisdicciones, y dimensiones mensuales de 46 meses y 11 métricas. Son **valores de referencia**, no constantes para nuevas versiones. El script readonly debe informar `t | t | f | f | f | f` para conexión, uso de Analytics, creación y uso de otros schemas. Probar también desde un cliente de la red interna que el rol lee ambos hechos y recibe denegación en Core. Los comandos de salud y recursos se ejecutan después de iniciar Metabase (sección 11); no sustituyen una prueba de capacidad en EC2.
 
 ## 11. Configurar Metabase
 
+Después de verificar los datos y crear el rol readonly, iniciar el perfil opcional y comprobar salud y recursos:
+
+```bash
+docker compose --profile metabase up -d --wait --wait-timeout 600
+docker compose ps
+curl --fail --silent http://127.0.0.1:4000/api/health
+docker stats --no-stream
+docker inspect -f '{{.Name}} OOMKilled={{.State.OOMKilled}} RestartCount={{.RestartCount}}' \
+  "$(docker compose --profile metabase ps -q metabase)"
+```
+
+La primera inicialización puede tardar. Mantener el puerto ligado a `127.0.0.1` hasta disponer de HTTPS o acceso privado. Para administrar desde la PC, abrir en **otra terminal local** un túnel SSH y dejarlo activo:
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\energia-ar.pem" -L 4000:127.0.0.1:4000 ec2-user@<IP>
+```
+
+Mientras el túnel esté activo, usar `http://localhost:4000` en esa PC. El acceso de profesores exige resolver por separado un canal seguro; el túnel administrativo no demuestra acceso docente.
+
 ### 11.1 Setup inicial (admin)
 
-1. Abrir `http://<IP>:4000`.
+1. Abrir `http://localhost:4000` por el túnel SSH.
 2. Idioma: Español.
 3. Crear la cuenta de administración con una contraseña fuerte.
 4. En "Agregar datos", elegir **lo haré después** (la conexión se hace en el paso siguiente).
@@ -365,13 +445,15 @@ Admin → **Bases de datos** → **Agregar base de datos**:
 | Nombre a mostrar | EnergiaAR |
 | Host | `postgres` (nombre del servicio en Docker, no `localhost`) |
 | Puerto | `5432` |
-| Base de datos | `energia_ar` |
+| Base de datos | valor de `POSTGRES_DB` (`energia_ar` en el ejemplo) |
 | Usuario | `energia_ar_readonly` |
 | Contraseña | valor de `POSTGRES_READONLY_PASSWORD` |
 | Esquemas | **Solo estos** → `analytics` |
 | SSL | desactivado (la conexión no sale de la instancia) |
 
-Guardar, y luego **Sincronizar el esquema de la base de datos ahora**. En **Explorar datos → EnergiaAR** deben aparecer las cuatro tablas de Analytics. Antes de crear tarjetas, confirmar que sus dimensiones y hechos tengan los datos previstos; las tablas pueden existir vacías.
+Guardar, y luego **Sincronizar el esquema de la base de datos ahora**. En **Explorar datos → EnergiaAR** deben aparecer las **siete tablas** de Analytics. Antes de crear tarjetas, confirmar que sus dimensiones y hechos contienen los datos previstos. La conexión usa `energia_ar_readonly`; el usuario administrador de Metabase y el de la base interna `metabase-db` son distintos.
+
+Las [nueve consultas horarias](dashboard-queries.sql) y las [seis consultas mensuales](monthly-balance-dashboard-queries.sql) sirven para construir tarjetas. En el smoke test se ejecutaron desde Metabase una consulta de conteo de ambos hechos y una consulta provincial de prueba; **no** se construyeron las quince tarjetas ni los dashboards definitivos. Año y mes pueden filtrar ambos modelos; **provincia corresponde únicamente a la demanda horaria**. Balance Mensual es agregado nacional y usa, según la tarjeta, filtros de lado o concepto.
 
 ### 11.3 Grupo y usuario de profesores
 
@@ -404,9 +486,9 @@ Al cambiar la raíz, Metabase pregunta si aplicar el cambio también a las subco
 
 ### 11.5 Comprobar con el usuario de profesores
 
-En una ventana de incógnito, entrar a `http://<IP>:4000` con `<EMAIL_PROFESORES>`:
+**Antes de la entrega**, resolver el acceso seguro de los docentes y comprobarlo con una cuenta de profesor en una ventana de incógnito. El túnel SSH administrativo no sustituye esta prueba. Entrar con `<EMAIL_PROFESORES>` y verificar:
 
-- Una vez construido, se ve la colección del dashboard y sus cuatro pestañas cargan con datos. Esta comprobación permanece pendiente.
+- Una vez construido, se ven las pestañas definitivas del dashboard con datos. Esta comprobación permanece pendiente.
 - Los filtros de año, mes y provincia funcionan.
 - No aparece el lápiz de **Editar dashboard**.
 - En **+ Nuevo** no aparecen *Pregunta* ni *Consulta SQL*.
@@ -425,11 +507,11 @@ En una ventana de incógnito, entrar a `http://<IP>:4000` con `<EMAIL_PROFESORES
 | Problema | Revisar |
 | --- | --- |
 | Metabase no responde apenas se levanta | Es normal: tarda 1–3 minutos la primera vez. `docker compose logs -f metabase` hasta ver *Metabase Initialization COMPLETE*. |
-| No abre desde afuera | Security Group con el 4000 desde `0.0.0.0/0`; `METABASE_BIND_ADDRESS=0.0.0.0` en `.env`; `docker compose ps` con `metabase` *healthy*; usar `http://` y no `https://`. |
+| No abre por el túnel SSH | Comprobar que SSH conecta desde la IP autorizada, que el túnel sigue activo, que `METABASE_BIND_ADDRESS=127.0.0.1` y que `metabase` está *healthy*. No publicar HTTP para resolver este problema. |
 | SSH da timeout | Cambió tu IP: actualizar la regla del 22 (sección 5). |
-| Se queda sin memoria o se reinicia Metabase | `docker stats --no-stream` y `free -h`; confirmar el swap (sección 7.3). El heap de 768 MB (`JAVA_OPTS`) no limita toda la memoria de Java. Detenerlo durante la carga (sección 10.3) y no levantar otros servicios. |
+| Se queda sin memoria o se reinicia Metabase | `docker stats --no-stream` y `free -h`; confirmar el swap (sección 7.3). El heap de 768 MB (`JAVA_OPTS`) no limita toda la memoria de Java. Para recargas posteriores, considerar detener Metabase mientras se cargan datos y comprobar su salud al reanudarlo. |
 | `permission denied` al usar `docker` | El usuario no tomó el grupo `docker`: `exit` y volver a conectarse por SSH. |
-| El usuario de solo lectura no ve tablas de `analytics` | Volver a correr el script (sección 10.2) y, en Metabase, *Sincronizar esquema*. Si el dueño de la tabla (`\dt analytics.*`) no es `POSTGRES_USER`, ajustar `analytics_owner` en el script. |
+| El usuario de solo lectura no ve tablas de `analytics` | Volver a correr el script (sección 10.5) y, en Metabase, *Sincronizar esquema*. Si el dueño de la tabla (`\dt analytics.*`) no es `POSTGRES_USER`, ajustar `analytics_owner` en el script. |
 | El script falla con `POSTGRES_READONLY_PASSWORD` | Falta en `.env` o sigue en `change_me`. Corregir y ejecutar `docker compose up -d postgres` para que el contenedor la tome. |
 | `password authentication failed` en Metabase | Usar la contraseña de `POSTGRES_READONLY_PASSWORD` y host `postgres`. |
 

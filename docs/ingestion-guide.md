@@ -1372,7 +1372,7 @@ El flujo actual no termina en Staging. `ingest_provinces` registra la versión S
 
 `transform_hourly_demand` selecciona registros de ejecuciones `SUCCESS` de CAMMESA y del pipeline correspondiente. Exige que todos los nombres tengan equivalencia, rechaza duplicados canónicos en una ejecución, elige la última versión por `finished_at`, `run_id` y `staging_id`, conserva observaciones no reemplazadas y usa `INSERT ... ON CONFLICT` para evitar escrituras idénticas. `core.hourly_demand.staging_id` conserva el linaje hacia Staging y Metadata. La [arquitectura](architecture.md#geografía-y-normalización-core) documenta transacción, bloqueo y claves.
 
-Desde la raíz del proyecto, con migraciones 0001–0008 y ambos archivos originales disponibles:
+Desde la raíz del proyecto, con migraciones 0001–0010 y los archivos originales de Georef y demanda horaria disponibles:
 
 ```powershell
 uv run --locked python scripts/run_pipeline.py

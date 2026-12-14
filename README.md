@@ -2,11 +2,11 @@
 
 **Plataforma de ingeniería de datos para la demanda eléctrica argentina** · Proyecto final del Bootcamp 5.0 Data & Cloud de Devlights · MVP en desarrollo (entrega: 14 de diciembre de 2026).
 
-EnergiaAR transforma el Excel de demanda horaria por provincia de CAMMESA en datos trazables para análisis. Integra el catálogo oficial de jurisdicciones de Georef, normaliza las observaciones en PostgreSQL y contempla un modelo estrella, un dashboard en Metabase y despliegue en AWS para completar el MVP.
+EnergiaAR transforma la demanda horaria por provincia de CAMMESA en datos trazables para análisis. Integra Georef, normaliza observaciones en PostgreSQL y dispone de modelos Analytics para demanda horaria y Balance Mensual. El dashboard definitivo y el despliegue AWS siguen pendientes.
 
 ## Alcance y estado
 
-El MVP utiliza **un dataset energético principal**: 33.600 filas horarias × 22 series provinciales = 739.200 observaciones, del 2023-01-01 al 2026-10-31. CAMMESA es la fuente energética; Georef aporta 24 jurisdicciones oficiales y 22 equivalencias para los nombres presentes en el Excel. Las jurisdicciones sin observaciones no se interpretan como demanda cero. Los otros 22 Excel de CAMMESA, el clima y las cargas programadas quedan fuera de la entrega mínima. Ver [alcance y objetivos](docs/project-overview.md).
+El MVP utiliza **un dataset energético principal**: 33.600 filas horarias × 22 series provinciales = 739.200 observaciones, del 2023-01-01 al 2026-10-31. CAMMESA es la fuente energética; Georef aporta 24 jurisdicciones oficiales y 22 equivalencias. Las jurisdicciones sin observaciones no se interpretan como demanda cero. Balance Mensual es una ampliación validada, independiente del comando principal; los demás Excel, el clima y las cargas programadas quedan fuera de la entrega mínima. Ver [alcance y objetivos](docs/project-overview.md).
 
 | Componente | Estado verificable al 13 de diciembre de 2026 |
 | --- | --- |
@@ -14,11 +14,11 @@ El MVP utiliza **un dataset energético principal**: 33.600 filas horarias × 22
 | Metadata y Staging | Implementados; registro SHA-256, auditoría y carga con PostgreSQL COPY para CAMMESA |
 | Core | `core.provinces`, `core.province_aliases` y `core.hourly_demand` implementadas; 24 jurisdicciones, 22 equivalencias y 739.200 observaciones validadas |
 | Comando de orquestación | Ejecuta Georef → CAMMESA → equivalencias → Core; no carga Analytics |
-| Analytics | Esquema estrella creado por la migración 0008; población y conciliación Core–Analytics aún no disponibles en esta revisión |
-| Dashboard | Nueve consultas SQL documentadas; no se verificó un dashboard construido en Metabase |
-| AWS | Guía de despliegue y configuración local disponibles; despliegue público y acceso externo no verificados en el repositorio |
+| Analytics | Carga y conciliación horaria publicadas; Balance Mensual hasta Analytics validado por separado; migraciones 0008–0010 |
+| Metabase | Consultas SQL horarias y mensuales preparadas; una visualización de prueba validada localmente; dashboards definitivos pendientes |
+| AWS | Infraestructura validada localmente en Compose aislado; despliegue EC2 y acceso docente pendientes |
 
-La [arquitectura](docs/architecture.md) distingue el modelo físico, el diseño objetivo y sus limitaciones. El modelo estrella y las consultas son parte del MVP aunque aún falten sus etapas operativas.
+La [arquitectura](docs/architecture.md) distingue los dos modelos estrella y sus límites. El [smoke test local](docs/validation/infrastructure-smoke-test.md) registra evidencia del recorrido completo sin atribuirle una validación AWS.
 
 ## Flujo implementado
 
@@ -28,7 +28,7 @@ La [arquitectura](docs/architecture.md) distingue el modelo físico, el diseño 
 
 En una validación histórica del 13 de diciembre de 2026 sobre una base temporal vacía con migraciones 0001–0008, la primera ejecución cargó 24 jurisdicciones Georef y 739.200 observaciones CAMMESA, creó o actualizó 22 equivalencias y afectó 739.200 observaciones Core en **32,22 s**. La segunda omitió ambas ingestas, no cambió equivalencias ni registros Core y terminó en **6,55 s**. Son tiempos locales, no garantías. La igualdad exacta de conteos y suma de demanda entre Staging y Core se comprobó para esa única versión exitosa; no debe extrapolarse a Staging con versiones superpuestas.
 
-La última medición proporcionada registró **262 pruebas aprobadas**, **99,29 % de cobertura de `energia_ar`** (incluidas ramas) y Mypy sin errores en 38 archivos fuente. Son resultados históricos; las comprobaciones actuales se informan por separado.
+La validación local anterior a esta actualización documental registró **285 pruebas aprobadas**, ninguna omitida, **95,81 % de cobertura de `energia_ar`** (incluidas ramas) y Ruff, formato y Mypy aprobados. [CI](docs/technical-debt.md) aún omite las pruebas mensuales de integración por falta de una base `*_test` dedicada. Estas cifras no proceden de una ejecución nueva para editar documentos.
 
 ## Tecnologías
 
@@ -55,7 +55,7 @@ uv run --locked python scripts/run_pipeline.py
 
 `--georef-file`, `--cammesa-file` y `--help` están disponibles. El comando devuelve 0 al completar y 1 ante un error; imprime estados y métricas. Corre con uv en la máquina anfitriona, incluida la EC2; PostgreSQL corre en Docker. **Termina en Core:** no aplica migraciones, no llama a `scripts/create_readonly_user.sql` ni carga Analytics. Primero se aplican las migraciones; el usuario de solo lectura se crea manualmente después. La [guía de instalación](docs/getting-started.md) incluye comandos Bash, verificaciones SQL y pruebas.
 
-Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL: las variables `METABASE_*` no se necesitan para ese uso, y `POSTGRES_READONLY_PASSWORD` se configura al ejecutar el script SQL. Metabase tiene una base PostgreSQL separada para su configuración. Las [consultas del dashboard](docs/dashboard-queries.sql) están preparadas para el esquema estrella, pero su existencia no acredita que el dashboard esté publicado. La [guía de despliegue](docs/deployment.md) describe los pasos previstos para EC2, los permisos, el acceso y los costos; no acredita un despliegue realizado.
+Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL. Metabase tiene una base PostgreSQL separada para su configuración. La carga Analytics horaria y los comandos mensuales se ejecutan aparte del comando principal; la [guía de despliegue](docs/deployment.md) indica el orden y las verificaciones. Las [consultas horarias](docs/dashboard-queries.sql) y [mensuales](docs/monthly-balance-dashboard-queries.sql) están preparadas; su existencia no acredita dashboards publicados.
 
 ## Documentación
 
@@ -68,6 +68,9 @@ Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL: l
 | [Guía de ingesta](docs/ingestion-guide.md) | Desarrollo de pipelines y transformaciones |
 | [Consultas del dashboard](docs/dashboard-queries.sql) | Nueve preguntas SQL para Metabase |
 | [Despliegue](docs/deployment.md) | Procedimiento previsto para AWS y seguridad |
+| [Validación local](docs/validation/infrastructure-smoke-test.md) | Evidencia funcional del smoke test aislado |
+| [Deuda técnica](docs/technical-debt.md) | Límites comprobados y decisiones futuras |
+| [Balance Mensual](docs/monthly-balance-pipeline.md) | Flujo mensual independiente hasta Analytics |
 | [Contribuir](CONTRIBUTING.md) y [flujo de desarrollo](docs/development-workflow.md) | Colaboración, Git y calidad |
 | [Perfilado CAMMESA](docs/data-profiling/hourly-demand-by-province.md) | Resultados y reglas del archivo original |
 
@@ -82,4 +85,4 @@ Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL: l
 
 ## Seguridad y límites
 
-Las credenciales, `.env`, claves privadas y archivos originales quedan fuera de Git. Antes de aprovisionar AWS se verifican elegibilidad y costos de la cuenta y se configura Zero-Spend Budget con alertas de gasto real y, cuando estén disponibles, proyectado. Un presupuesto **no bloquea automáticamente los cargos**. El despliegue previsto usa HTTP para Metabase: restringir SSH y la base de datos no cifra el tráfico del navegador. El enlace y las credenciales de evaluación se comunican por canales privados.
+Las credenciales, `.env`, claves privadas y archivos originales quedan fuera de Git. Antes de aprovisionar AWS se verifican elegibilidad y costos de la cuenta y se configura Zero-Spend Budget con alertas de gasto real y, cuando estén disponibles, proyectado. Un presupuesto **no bloquea automáticamente los cargos**. La [guía AWS](docs/deployment.md) propone acceso inicial a Metabase por túnel SSH; cualquier acceso externo para evaluación requiere HTTPS o un canal privado antes de usar credenciales reales. El enlace y las credenciales de evaluación se comunican por canales privados.
