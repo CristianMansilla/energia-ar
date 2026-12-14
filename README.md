@@ -1,24 +1,24 @@
 # EnergiaAR
 
-**Plataforma de ingeniería de datos para la demanda eléctrica argentina** · Proyecto final del Bootcamp 5.0 Data & Cloud de Devlights · MVP en desarrollo (entrega: 14 de diciembre de 2026).
+**Plataforma de ingeniería de datos para la demanda eléctrica argentina** · Proyecto final del Bootcamp 5.0 Data & Cloud de Devlights · MVP con despliegue AWS verificado el 14 de diciembre de 2026.
 
-EnergiaAR transforma la demanda horaria por provincia de CAMMESA en datos trazables para análisis. Integra Georef, normaliza observaciones en PostgreSQL y dispone de modelos Analytics para demanda horaria y Balance Mensual. El dashboard definitivo y el despliegue AWS siguen pendientes.
+EnergiaAR transforma la demanda horaria por provincia de CAMMESA en datos trazables para análisis. Integra Georef, normaliza observaciones en PostgreSQL y dispone de modelos Analytics para demanda horaria y Balance Mensual. El despliegue AWS y el acceso HTTPS están verificados; el dashboard definitivo sigue pendiente.
 
 ## Alcance y estado
 
 El MVP utiliza **un dataset energético principal**: 33.600 filas horarias × 22 series provinciales = 739.200 observaciones, del 2023-01-01 al 2026-10-31. CAMMESA es la fuente energética; Georef aporta 24 jurisdicciones oficiales y 22 equivalencias. Las jurisdicciones sin observaciones no se interpretan como demanda cero. Balance Mensual es una ampliación validada, independiente del comando principal; los demás Excel, el clima y las cargas programadas quedan fuera de la entrega mínima. Ver [alcance y objetivos](docs/project-overview.md).
 
-| Componente | Estado verificable al 13 de diciembre de 2026 |
+| Componente | Estado verificado al 14 de diciembre de 2026 |
 | --- | --- |
 | Ingesta CAMMESA y Georef | Implementada; validada con archivos reales e idempotencia secuencial |
 | Metadata y Staging | Implementados; registro SHA-256, auditoría y carga con PostgreSQL COPY para CAMMESA |
 | Core | `core.provinces`, `core.province_aliases` y `core.hourly_demand` implementadas; 24 jurisdicciones, 22 equivalencias y 739.200 observaciones validadas |
 | Comando de orquestación | Ejecuta Georef → CAMMESA → equivalencias → Core; no carga Analytics |
 | Analytics | Carga y conciliación horaria publicadas; Balance Mensual hasta Analytics validado por separado; migraciones 0008–0010 |
-| Metabase | Consultas SQL horarias y mensuales preparadas; una visualización de prueba validada localmente; dashboards definitivos pendientes |
-| AWS | Infraestructura validada localmente en Compose aislado; despliegue EC2 y acceso docente pendientes |
+| Metabase | Consultas SQL preparadas y ambos modelos visibles en AWS; dashboards definitivos pendientes |
+| AWS | EC2 en us-east-1 con Ubuntu, Caddy HTTPS, tres servicios healthy y acceso de evaluación verificado |
 
-La [arquitectura](docs/architecture.md) distingue los dos modelos estrella y sus límites. El [smoke test local](docs/validation/infrastructure-smoke-test.md) registra evidencia del recorrido completo sin atribuirle una validación AWS.
+La [arquitectura](docs/architecture.md) distingue los dos modelos estrella y sus límites. El [smoke test local](docs/validation/infrastructure-smoke-test.md) y la [validación AWS](docs/validation/aws-deployment-validation.md) registran evidencias de entornos distintos.
 
 ## Flujo implementado
 
@@ -32,7 +32,7 @@ La validación local anterior a esta actualización documental registró **285 p
 
 ## Tecnologías
 
-Implementadas en el repositorio: Python 3.12, PostgreSQL 17.12, SQL, uv, openpyxl, Psycopg 3, Docker Compose, Metabase v0.64.11.2 como servicio opcional, Ruff, Mypy, Pytest y GitHub Actions. El acceso de solo lectura para Analytics se prepara mediante [un script SQL](scripts/create_readonly_user.sql). AWS EC2 está documentado como destino de despliegue, sin evidencia de una instancia activa en el repositorio. Airflow, S3, Power BI, dbt Core y FastAPI no forman parte del MVP implementado.
+Implementadas en el repositorio: Python 3.12, PostgreSQL 17.12, SQL, uv, openpyxl, Psycopg 3, Docker Compose, Metabase v0.64.11.2 como servicio opcional, Ruff, Mypy, Pytest y GitHub Actions. El acceso de solo lectura para Analytics se prepara mediante [un script SQL](scripts/create_readonly_user.sql). AWS EC2 alojó el despliegue verificado el 14/12/2026; [Caddy](docs/deployment.md) proporciona HTTPS. Airflow, S3, Power BI, dbt Core y FastAPI no forman parte del MVP implementado.
 
 ## Inicio rápido
 
@@ -67,7 +67,9 @@ Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL. M
 | [Instalación](docs/getting-started.md) | Entorno, migraciones, comando y validación |
 | [Guía de ingesta](docs/ingestion-guide.md) | Desarrollo de pipelines y transformaciones |
 | [Consultas del dashboard](docs/dashboard-queries.sql) | Nueve preguntas SQL para Metabase |
-| [Despliegue](docs/deployment.md) | Procedimiento previsto para AWS y seguridad |
+| [Despliegue](docs/deployment.md) | Arquitectura y secuencia ejecutada en EC2 |
+| [Operación](docs/operations.md) | Diagnóstico, respaldos y mantenimiento recomendados |
+| [Validación AWS](docs/validation/aws-deployment-validation.md) | Resultados observados y pendientes |
 | [Validación local](docs/validation/infrastructure-smoke-test.md) | Evidencia funcional del smoke test aislado |
 | [Deuda técnica](docs/technical-debt.md) | Límites comprobados y decisiones futuras |
 | [Balance Mensual](docs/monthly-balance-pipeline.md) | Flujo mensual independiente hasta Analytics |
@@ -85,4 +87,4 @@ Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL. M
 
 ## Seguridad y límites
 
-Las credenciales, `.env`, claves privadas y archivos originales quedan fuera de Git. Antes de aprovisionar AWS se verifican elegibilidad y costos de la cuenta y se configura Zero-Spend Budget con alertas de gasto real y, cuando estén disponibles, proyectado. Un presupuesto **no bloquea automáticamente los cargos**. La [guía AWS](docs/deployment.md) propone acceso inicial a Metabase por túnel SSH; cualquier acceso externo para evaluación requiere HTTPS o un canal privado antes de usar credenciales reales. El enlace y las credenciales de evaluación se comunican por canales privados.
+Las credenciales, `.env`, claves privadas y archivos originales quedan fuera de Git. Revisar Billing, créditos y costos efectivos: no está demostrado que la infraestructura sea gratuita. AWS Budgets alerta, pero **no bloquea automáticamente los cargos**. Metabase se publica mediante Caddy y HTTPS; el túnel SSH es una alternativa administrativa. Las credenciales de evaluación se comunican por canales privados.

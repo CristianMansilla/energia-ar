@@ -1,6 +1,6 @@
 # EnergiaAR — Instalación y validación local
 
-Esta guía configura una computadora nueva para ejecutar el flujo **hasta Core**. No requiere AWS. No se ejecutó una instalación desde cero durante esta auditoría.
+Esta guía configura una computadora nueva para ejecutar el flujo **hasta Core**. No requiere AWS. Para el servidor existente y sus resultados, consultar [despliegue](deployment.md) y [validación AWS](validation/aws-deployment-validation.md). No se ejecutó una instalación local desde cero durante esta actualización documental.
 
 ## Requisitos
 
@@ -110,7 +110,7 @@ Los resultados históricos fueron 24, 22, 739.200 y 1.400 fechas de 2023-01-01 a
 
 Para revisar trazabilidad e idempotencia, consultar `metadata.source_files` (fuente, nombre y SHA-256) y `metadata.ingestion_runs` (estado y contadores). Repetir el comando con los mismos archivos debe registrar `SKIPPED` para ambas ingestas y no aumentar `staging.hourly_demand`; Core no debería reescribir observaciones idénticas. Hacer esa comprobación sólo en una base de desarrollo o temporal.
 
-La carga y conciliación de Analytics horario, Balance Mensual y el rol readonly se ejecutan **por separado**. La [guía de despliegue](deployment.md#10-cargar-los-datos) ofrece los comandos Bash completos en orden; la [guía mensual](monthly-balance-pipeline.md) explica su contrato. El [smoke test](validation/infrastructure-smoke-test.md) registra una ejecución local aislada de ese recorrido.
+La carga y conciliación de Analytics horario, Balance Mensual y el rol readonly se ejecutan **por separado**. La [guía de despliegue](deployment.md#orden-de-puesta-en-marcha-en-una-base-nueva) ofrece los comandos Bash completos en orden; la [guía mensual](monthly-balance-pipeline.md) explica su contrato. El [smoke test](validation/infrastructure-smoke-test.md) registra una ejecución local aislada de ese recorrido.
 
 ```powershell
 uv run --locked ruff check .

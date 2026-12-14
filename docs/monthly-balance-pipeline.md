@@ -1,6 +1,6 @@
 # Balance Mensual de CAMMESA — de Bronze a Analytics
 
-Esta ampliación opcional procesa el archivo CAM-003 y deja intacto el comando de demanda horaria. El [perfilado reproducible](data-profiling/monthly-balance.md) fija el contrato observado. Hay dos comandos independientes: `Bronze → Metadata → Staging → Core` y `Core → Analytics`. Las [seis consultas nuevas](monthly-balance-dashboard-queries.sql) están listas para configurar una pestaña en Metabase; no se ha creado esa pestaña ni se ha desplegado en AWS.
+Esta ampliación opcional procesa el archivo CAM-003 y deja intacto el comando de demanda horaria. El [perfilado reproducible](data-profiling/monthly-balance.md) fija el contrato observado. Hay dos comandos independientes: `Bronze → Metadata → Staging → Core` y `Core → Analytics`. Las [seis consultas nuevas](monthly-balance-dashboard-queries.sql) están listas para configurar una pestaña en Metabase; no se ha creado esa pestaña. El modelo mensual sí se [desplegó y concilió en AWS](validation/aws-deployment-validation.md#datos-y-conciliaciones).
 
 ## Decisiones del modelo
 

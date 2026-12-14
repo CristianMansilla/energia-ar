@@ -4,7 +4,7 @@
 
 ## Objetivo y alcance
 
-Se comprobó el recorrido desde una base vacía y los archivos Bronze hasta una visualización funcional en Metabase, en un proyecto Docker Compose local aislado. La revisión abarcó configuración, migraciones, ingesta real, los dos modelos Analytics, conciliaciones, permisos readonly, conectividad, reinicio y consumo puntual de recursos. La [guía de despliegue](../deployment.md) describe el procedimiento previsto para EC2; AWS todavía no se desplegó ni validó.
+Se comprobó el recorrido desde una base vacía y los archivos Bronze hasta una visualización funcional en Metabase, en un proyecto Docker Compose local aislado. La revisión abarcó configuración, migraciones, ingesta real, los dos modelos Analytics, conciliaciones, permisos readonly, conectividad, reinicio y consumo puntual de recursos. El despliegue posterior de EC2 tiene [validación propia](aws-deployment-validation.md); las mediciones de este documento corresponden sólo al entorno local.
 
 ## Entorno aislado
 
@@ -73,8 +73,8 @@ Se reiniciaron los tres servicios existentes con `docker compose -p energia-ar-s
 | `metabase-db` | 0,00 % | 83,56 MiB |
 | PostgreSQL EnergiaAR | 0,45 % | 23,65 MiB |
 
-El consumo conjunto aproximado fue **1,32 GiB**. Metabase registró `OOMKilled=false`, `RestartCount=0` y `running`. El PostgreSQL principal, independiente, consumía 172,30 MiB y **no** integra ese total. Frente a 2 GiB quedarían unos 699 MiB teóricos antes del sistema operativo, Docker, otros procesos y picos. `-Xmx768m` limita el heap de Java, no el proceso completo. Docker local disponía de unos 7,61 GiB: esta medición **no valida** capacidad ni estabilidad de una instancia `t3.small`. En EC2 habrá que medir memoria, swap y estabilidad, y considerar detener Metabase durante las cargas cuando los recursos sean escasos.
+El consumo conjunto aproximado fue **1,32 GiB**. Metabase registró `OOMKilled=false`, `RestartCount=0` y `running`. El PostgreSQL principal, independiente, consumía 172,30 MiB y **no** integra ese total. Frente a 2 GiB quedarían unos 699 MiB teóricos antes del sistema operativo, Docker, otros procesos y picos. `-Xmx768m` limita el heap de Java, no el proceso completo. Docker local disponía de unos 7,61 GiB: esta medición **no valida** capacidad ni estabilidad de una instancia `t3.small`. En EC2 se midieron recursos puntuales por separado; ver [validación AWS](aws-deployment-validation.md). Esta prueba local no demuestra capacidad de ninguna clase de instancia.
 
 ## Conclusión y límites
 
-La **validación funcional local** resultó satisfactoria: se comprobó el recorrido desde Bronze hasta una visualización real en Metabase, con ambos modelos Analytics, conciliación, acceso readonly y persistencia después del reinicio. Siguen pendientes la prueba de capacidad con recursos equivalentes a EC2, el despliegue real en AWS, los dashboards definitivos y la validación con el usuario docente. No se asigna un porcentaje formal de aprobación al smoke test porque no existe una matriz de casos previa.
+La **validación funcional local** resultó satisfactoria: se comprobó el recorrido desde Bronze hasta una visualización real en Metabase, con ambos modelos Analytics, conciliación, acceso readonly y persistencia después del reinicio. La prueba de capacidad bajo carga y los dashboards definitivos siguen pendientes. El despliegue real y el acceso de una cuenta temporal de Profesores se comprobaron posteriormente en [AWS](aws-deployment-validation.md). No se asigna un porcentaje formal de aprobación al smoke test porque no existe una matriz de casos previa.
