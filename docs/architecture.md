@@ -26,7 +26,7 @@ flowchart LR
 
 ## Modelo físico de PostgreSQL
 
-Las migraciones 0001–0008 crean cuatro schemas: `metadata`, `staging`, `core` y `analytics`. Las migraciones se aplican en orden y no existe un gestor automático que registre versiones aplicadas. `core.provinces` es una tabla real, no una dimensión del esquema estrella; `analytics.dim_province` es la dimensión desnormalizada.
+Las migraciones 0001–0010 crean cuatro schemas: `metadata`, `staging`, `core` y `analytics`. Las migraciones se aplican en orden y no existe un gestor automático que registre versiones aplicadas. La tabla mensual y su estrella independiente se detallan en la [guía de Balance Mensual](monthly-balance-pipeline.md). `core.provinces` es una tabla real, no una dimensión del esquema estrella; `analytics.dim_province` es la dimensión desnormalizada.
 
 | Tabla | Clave física y granularidad | Relaciones y restricciones principales |
 | --- | --- | --- |
@@ -96,9 +96,9 @@ Las nueve consultas se organizan en KPIs, Tendencias, Ranking y Segmentación: d
 
 [Compose](../compose.yaml) define `postgres:17.12` como servicio principal. El perfil opcional `metabase` añade `metabase-db` (PostgreSQL 17.12 para usuarios y configuración) y `metabase/metabase:v0.64.11.2`. Incluye healthchecks y volúmenes separados. PostgreSQL sólo publica 5432 en `127.0.0.1` del host; Metabase publica el puerto configurable 4000, por defecto también en `127.0.0.1`. `JAVA_OPTS=-Xmx768m` limita el heap, no toda la memoria del proceso.
 
-El [script de solo lectura](../scripts/create_readonly_user.sql) crea o actualiza `energia_ar_readonly` tomando la contraseña del entorno. Otorga `CONNECT`, `USAGE` y `SELECT` en Analytics, más privilegios predeterminados para tablas futuras del rol creador; revoca acceso a Metadata, Staging y Core. Está definido, pero su ejecución en cada entorno y los permisos efectivos deben comprobarse. La [guía de despliegue](deployment.md) describe EC2, Amazon Linux 2023, IAM con MFA, Security Groups, SSH restringido y Budgets. Git no verifica una instancia, dashboard público ni acceso de docentes.
+El [script de solo lectura](../scripts/create_readonly_user.sql) crea o actualiza `energia_ar_readonly` tomando la contraseña del entorno. Otorga `CONNECT`, `USAGE` y `SELECT` en Analytics, más privilegios predeterminados para tablas futuras del rol creador; revoca acceso a Metadata, Staging y Core. Sus permisos se comprobaron en el [smoke test local](validation/infrastructure-smoke-test.md); deben verificarse de nuevo en cada instancia. La [guía de despliegue](deployment.md) describe EC2, IAM con MFA, acceso y costos. La validación local no acredita una instancia AWS ni acceso docente.
 
-El despliegue previsto expone Metabase por **HTTP** si se sigue esa guía; restringir el acceso administrativo y PostgreSQL no cifra el tráfico del navegador. Antes de aprovisionar, verificar elegibilidad, créditos y precios de la cuenta, y crear Zero-Spend Budget con avisos de gastos reales y, cuando AWS lo permita, previstos. Las alertas no detienen automáticamente el gasto. Contraseñas, `.env`, claves `.pem` y archivos originales no se publican en Git.
+La guía AWS mantiene Metabase ligado inicialmente a `127.0.0.1` y propone acceso administrativo por túnel SSH. Publicar HTTP sin TLS expondría credenciales del navegador; para evaluación externa hay que definir HTTPS o acceso privado. Antes de aprovisionar, verificar elegibilidad, créditos y precios de la cuenta, y crear Zero-Spend Budget con avisos de gastos reales y, cuando AWS lo permita, previstos. Las alertas no detienen automáticamente el gasto. Contraseñas, `.env`, claves `.pem` y archivos originales no se publican en Git.
 
 ## Límites técnicos y evolución
 

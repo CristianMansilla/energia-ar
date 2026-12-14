@@ -47,14 +47,14 @@ Verificar la conexión con `docker compose exec -T postgres psql -U energia_ar_a
 
 ## Aplicar las migraciones SQL
 
-Las migraciones 0001–0008 crean Metadata, Staging, Core y las tablas de Analytics. `scripts/run_pipeline.py` **no** las aplica. En una base nueva se ejecutan en orden, con una transacción independiente por archivo y detención ante el primer error.
+Las migraciones 0001–0010 crean Metadata, Staging, Core y las dos estructuras Analytics. `scripts/run_pipeline.py` **no** las aplica. En una base nueva se ejecutan en orden, con una transacción independiente por archivo y detención ante el primer error. En una base existente se aplican únicamente las migraciones pendientes.
 
 **PowerShell** (adaptar usuario y base si se cambiaron en `.env`):
 
 ```powershell
 $migrations = Get-ChildItem migrations -Filter *.sql | Sort-Object Name
 foreach ($migration in $migrations) {
-    Get-Content -Raw -LiteralPath $migration.FullName | docker compose exec -T postgres psql -U energia_ar_admin -d energia_ar --set=ON_ERROR_STOP=1 --single-transaction
+    Get-Content -Raw -LiteralPath $migration.FullName | docker compose exec -T postgres psql -U energia_ar_admin -d energia_ar --set=ON_ERROR_STOP=1 --single-transaction --file=-
     if ($LASTEXITCODE -ne 0) { throw "Migration failed: $($migration.Name)" }
 }
 ```
@@ -63,13 +63,13 @@ foreach ($migration in $migrations) {
 
 ```bash
 for migration in migrations/*.sql; do
-  docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$migration" || exit 1
+  docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' < "$migration" || exit 1
 done
 ```
 
-Un fallo revierte sólo la migración actual; las anteriores permanecen aplicadas. En una base persistente, identificar y aplicar **sólo las pendientes**: no hay registro automático de versiones ni checksums.
+`-f -` es necesario para que `--single-transaction` envuelva el contenido recibido por entrada estándar. Un fallo revierte sólo la migración actual; las anteriores permanecen aplicadas. En una base persistente, identificar y aplicar **sólo las pendientes**: no hay registro automático de versiones ni checksums.
 
-Comprobar las estructuras con `docker compose exec -T postgres psql -U energia_ar_admin -d energia_ar -c "\dn"` y `-c "\dt metadata.*"`, `-c "\dt staging.*"`, `-c "\dt core.*"`, `-c "\dt analytics.*"`. La base nueva debe contener las tablas de las migraciones 0001–0008 antes de ejecutar el pipeline.
+Comprobar las estructuras con `docker compose exec -T postgres psql -U energia_ar_admin -d energia_ar -c "\dn"` y `-c "\dt metadata.*"`, `-c "\dt staging.*"`, `-c "\dt core.*"`, `-c "\dt analytics.*"`. Con 0001–0010, una base nueva contiene 17 tablas distribuidas en los cuatro schemas.
 
 ## Obtener los archivos de datos
 
@@ -78,7 +78,10 @@ El [catálogo de fuentes](data-sources.md) documenta origen y cobertura. Obtener
 ```text
 data/bronze/cammesa/excel/Demanda Horaria por Provincia.xlsx
 data/bronze/georef/json/provincias.json
+data/bronze/cammesa/excel/Balance Mensual.xlsx
 ```
+
+El tercer archivo sólo se necesita para ejecutar la ampliación mensual.
 
 Crear los directorios con `New-Item -ItemType Directory -Force` o `mkdir -p` si faltan. Verificar SHA-256 con `Get-FileHash <ruta> -Algorithm SHA256` o `sha256sum <ruta>` al compartir archivos. Los originales quedan fuera de Git.
 
@@ -107,6 +110,8 @@ Los resultados históricos fueron 24, 22, 739.200 y 1.400 fechas de 2023-01-01 a
 
 Para revisar trazabilidad e idempotencia, consultar `metadata.source_files` (fuente, nombre y SHA-256) y `metadata.ingestion_runs` (estado y contadores). Repetir el comando con los mismos archivos debe registrar `SKIPPED` para ambas ingestas y no aumentar `staging.hourly_demand`; Core no debería reescribir observaciones idénticas. Hacer esa comprobación sólo en una base de desarrollo o temporal.
 
+La carga y conciliación de Analytics horario, Balance Mensual y el rol readonly se ejecutan **por separado**. La [guía de despliegue](deployment.md#10-cargar-los-datos) ofrece los comandos Bash completos en orden; la [guía mensual](monthly-balance-pipeline.md) explica su contrato. El [smoke test](validation/infrastructure-smoke-test.md) registra una ejecución local aislada de ese recorrido.
+
 ```powershell
 uv run --locked ruff check .
 uv run --locked ruff format --check .
@@ -115,11 +120,11 @@ uv run --locked pytest -m unit
 uv run --locked pytest --cov=energia_ar --cov-report=term-missing
 ```
 
-La suite completa incluye pruebas de integración con PostgreSQL; `uv run --locked pytest -m integration` las ejecuta por separado. Ejecutarla sólo en un entorno aislado y con migraciones aplicadas: algunas pruebas alteran datos. La medición histórica proporcionada fue de 262 pruebas aprobadas y 99,29 % de cobertura del paquete `energia_ar`; el resultado actual puede variar.
+La suite completa incluye pruebas de integración con PostgreSQL; `uv run --locked pytest -m integration` las ejecuta por separado. Ejecutarla sólo en un entorno aislado y con migraciones aplicadas: algunas pruebas alteran datos. La validación de código anterior a esta actualización documental obtuvo 285 pruebas aprobadas y 95,81 % de cobertura. Las pruebas mensuales de integración exigen `MONTHLY_BALANCE_TEST_DATABASE` igual a `POSTGRES_DB` y un nombre `*_test`; sin ello se omiten, como ocurre en el [CI actual](technical-debt.md).
 
 ## Metabase opcional
 
-Para explorarlo localmente, configurar `METABASE_DB_PASSWORD`, `POSTGRES_READONLY_PASSWORD` y `COMPOSE_PROFILES=metabase` en `.env`; después ejecutar `docker compose up -d --wait`. Por defecto escucha en `http://localhost:4000` y guarda su configuración en un PostgreSQL separado. El [script de acceso](../scripts/create_readonly_user.sql) prepara el rol de sólo lectura tras las migraciones. La [guía de despliegue](deployment.md) detalla permisos y verificación.
+Para explorarlo localmente, configurar `METABASE_DB_PASSWORD`, una clave persistente `METABASE_ENCRYPTION_SECRET_KEY`, `POSTGRES_READONLY_PASSWORD` y `COMPOSE_PROFILES=metabase` en `.env`; después ejecutar `docker compose up -d --wait`. Por defecto escucha en `http://localhost:4000` y guarda su configuración en un PostgreSQL separado. El [script de acceso](../scripts/create_readonly_user.sql) prepara el rol de sólo lectura tras las migraciones. La [guía de despliegue](deployment.md) detalla permisos y verificación.
 
 Las [nueve consultas SQL](dashboard-queries.sql) dependen de poblar Analytics. Las tablas creadas por 0008 no prueban que existan datos, tarjetas o filtros en Metabase.
 

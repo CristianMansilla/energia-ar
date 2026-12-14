@@ -1,0 +1,13 @@
+# Deuda técnica y decisiones pendientes
+
+Esta lista distingue límites comprobados del código y mejoras futuras. No implica que las mejoras estén implementadas ni bloquea por sí sola la validación funcional local. La [arquitectura](architecture.md) y la [validación de infraestructura](validation/infrastructure-smoke-test.md) aportan contexto.
+
+| Tema | Estado y evidencia | Próxima decisión |
+| --- | --- | --- |
+| Alias CAMMESA múltiples para una provincia | El `LEFT JOIN` de [la carga horaria](../sql/analytics/load_star_schema.sql) filtra por la fuente CAMMESA. Dos alias de esa fuente para una provincia podrían producir dos filas con el mismo `province_key` y hacer fallar `ON CONFLICT DO UPDATE`. Los 22 alias actuales no presentan ese caso. | Definir selección canónica determinista o un diseño que conserve ambos alias; agregar una prueba de regresión. **Robustez futura; no bloquea los datos actuales.** |
+| Recarga de hechos horarios | La carga usa `TRUNCATE` y luego `INSERT` dentro de la transacción indicada por la guía. Repetirla conserva el resultado lógico, pero escribe otra vez todos los hechos y puede bloquear consultas durante la operación. | Evaluar carga incremental y reducción de escrituras y bloqueos sin perder atomicidad ni conciliación. |
+| Orquestación | El comando principal llega hasta Core horario; los scripts de Analytics horario y los comandos mensuales se ejecutan aparte. El [diseño configurable](pipeline-orchestration-proposal.md) no está implementado. | Integrar datasets y capas mediante registro, configuración y dependencias en una rama posterior. |
+| Integración mensual en CI | La validación local anterior del código obtuvo **285 pruebas aprobadas**, ninguna omitida, **95,81 %** de cobertura, con Ruff, formato y mypy aprobados. En [CI](../.github/workflows/ci.yml), `POSTGRES_DB=energia_ar` y no se define `MONTHLY_BALANCE_TEST_DATABASE`; las [pruebas mensuales](../tests/integration/test_monthly_balance_pipeline.py) requieren una base desechable `*_test` y se omiten. | Crear una base `*_test` independiente en el job, aplicar allí migraciones y habilitar esas pruebas sin apuntarlas a la base principal de CI. Estas cifras son históricas; no se ejecutó una suite nueva durante esta actualización documental. |
+| Capacidad AWS | El [smoke test local](validation/infrastructure-smoke-test.md) midió 1,32 GiB puntuales para tres servicios con Docker disponiendo de unos 7,61 GiB. | Medir memoria, swap, reinicios y estabilidad en la instancia real. La prueba local no valida capacidad de `t3.small`. |
+
+Los riesgos de despliegue, acceso público HTTP y costos se mantienen en la [guía de AWS](deployment.md). El dashboard definitivo, la prueba con docentes y el despliegue cloud siguen pendientes de verificación.
