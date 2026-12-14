@@ -1,10 +1,10 @@
 # EnergiaAR — Arquitectura técnica
 
-Esta guía describe el modelo implementado y el objetivo del MVP al 13 de diciembre de 2026. CAMMESA aporta demanda energética; Georef aporta códigos y nombres geográficos. El [catálogo de fuentes](data-sources.md) mantiene las rutas y coberturas observadas.
+Esta guía describe el modelo implementado y el despliegue verificado el 14 de diciembre de 2026. CAMMESA aporta demanda energética; Georef aporta códigos y nombres geográficos. El [catálogo de fuentes](data-sources.md) mantiene las rutas y coberturas observadas.
 
 ## Flujo implementado y objetivo
 
-`Bronze → Extractores Python → Metadata / Staging → Core → Analytics → Metabase → AWS` es el recorrido objetivo. El comando principal llega hasta **Core**. La carga y conciliación horaria de Analytics están publicadas como [scripts SQL independientes](../sql/analytics/load_star_schema.sql), y el [Balance Mensual](monthly-balance-pipeline.md) tiene comandos independientes hasta Analytics. Ambos modelos se validaron con datos reales en una base aislada; el dashboard y EC2 no son verificables desde Git.
+`Bronze → Extractores Python → Metadata / Staging → Core → Analytics → Metabase en AWS` es el recorrido implementado mediante pasos independientes. El comando principal llega hasta **Core**. La carga y conciliación horaria de Analytics están publicadas como [scripts SQL independientes](../sql/analytics/load_star_schema.sql), y el [Balance Mensual](monthly-balance-pipeline.md) tiene comandos independientes hasta Analytics. Ambos modelos se validaron con datos reales localmente y en EC2; el dashboard horario está publicado en Metabase con hallazgos pendientes. [Evidencia AWS](validation/aws-deployment-validation.md).
 
 `Bronze` conserva los archivos originales. `Silver` comprende validación, Staging y normalización Core. `Gold` corresponde al esquema estrella y los indicadores. Los nombres de capas no exigen tres almacenamientos físicos separados.
 
@@ -20,8 +20,9 @@ flowchart LR
     P --> T
     T --> C[(core.hourly_demand)]
     C -->|script SQL independiente| A[(analytics: esquema estrella)]
-    A -. consultas disponibles .-> D[Dashboard Metabase pendiente]
-    D -. despliegue por verificar .-> W[AWS EC2]
+    A --> MB[Metabase en AWS, modelos disponibles]
+    MB --> D[Dashboard horario publicado]
+    D -. correcciones pendientes .-> V[Revalidación funcional]
 ```
 
 ## Modelo físico de PostgreSQL
@@ -86,19 +87,19 @@ La migración [0008](../migrations/0008_create_analytics_star_schema.sql) crea t
 
 `season` usa estaciones del hemisferio sur: verano (diciembre–febrero), otoño (marzo–mayo), invierno (junio–agosto) y primavera (septiembre–noviembre). `time_band` es la columna de franja horaria, no `day_period`. `is_weekend` distingue sábado y domingo; no implementa feriados ni un concepto completo de día hábil. La dimensión provincial puede incluir jurisdicciones sin hechos; eso no crea demanda cero.
 
-La desnormalización precalcula atributos de fecha/hora y reúne nombres oficiales y de CAMMESA en dimensiones para simplificar agrupaciones. [La carga](../sql/analytics/load_star_schema.sql) puebla dimensiones y hechos desde Core; [la conciliación](../sql/analytics/validate_analytics.sql) comprueba conteo y suma total. Ejecutarlas en una misma transacción permite revertir la carga si falla la conciliación. En una base aislada también se comprobó la correspondencia de las 739.200 observaciones por provincia, fecha, hora y valor. La recarga horaria trunca y vuelve a insertar sus hechos: conserva el resultado lógico, pero realiza escrituras en cada ejecución. Las nueve [consultas del dashboard](dashboard-queries.sql) dependen de esos datos; el dashboard construido sigue pendiente de verificación.
+La desnormalización precalcula atributos de fecha/hora y reúne nombres oficiales y de CAMMESA en dimensiones para simplificar agrupaciones. [La carga](../sql/analytics/load_star_schema.sql) puebla dimensiones y hechos desde Core; [la conciliación](../sql/analytics/validate_analytics.sql) comprueba conteo y suma total. Ejecutarlas en una misma transacción permite revertir la carga si falla la conciliación. En una base aislada también se comprobó la correspondencia de las 739.200 observaciones por provincia, fecha, hora y valor. La recarga horaria trunca y vuelve a insertar sus hechos: conserva el resultado lógico, pero realiza escrituras en cada ejecución. Las nueve [consultas del dashboard](dashboard-queries.sql) dependen de esos datos; se publicaron nueve visualizaciones en Metabase y la [validación manual](validation/aws-deployment-validation.md#validación-funcional-del-dashboard) detectó hallazgos pendientes.
 
 ## Dashboard y preguntas de negocio
 
-Las nueve consultas se organizan en KPIs, Tendencias, Ranking y Segmentación: demanda total; hora pico con fecha y hora; promedio diario; evolución mensual por año; perfil horario; ranking y participación provincial; comparación entre semana y fin de semana; y matriz de día/hora. Año, mes y provincia son filtros previstos. La suma de MWh se convierte a GWh dividiendo por 1000. El pico de demanda **horaria** es el máximo de la suma provincial por fecha y hora; no la suma de los máximos provinciales. Es energía en el intervalo reportado, no una medición de potencia MW. Las 22 series no prueban cobertura nacional completa. El año 2026 termina en octubre en este archivo. Las consultas están versionadas; su ejecución en Metabase y las visualizaciones no se verifican desde Git.
+Las nueve consultas se organizan en KPIs, Tendencias, Ranking y Segmentación: demanda total; hora pico con fecha y hora; promedio diario; evolución mensual por año; perfil horario; ranking y participación provincial; comparación entre semana y fin de semana; y matriz de día/hora. Año, mes y provincia son filtros configurados en parte del dashboard; no aparecieron en Segmentación durante la revisión. La suma de MWh se convierte a GWh dividiendo por 1000. El pico de demanda **horaria** es el máximo de la suma provincial por fecha y hora; no la suma de los máximos provinciales. Es energía en el intervalo reportado, no una medición de potencia MW. Las 22 series no prueban cobertura nacional completa. El año 2026 termina en octubre en este archivo. Las consultas están versionadas en Git; Agustina construyó el dashboard directamente en Metabase sobre EC2. La revisión manual observó cuatro pestañas y nueve preguntas, pero detectó [fallos pendientes](validation/aws-deployment-validation.md#hallazgos-pendientes-de-corrección). Las tarjetas que agregan por mes siguen usando demanda horaria provincial, no Balance Mensual.
 
 ## Infraestructura y seguridad
 
 [Compose](../compose.yaml) define `postgres:17.12` como servicio principal. El perfil opcional `metabase` añade `metabase-db` (PostgreSQL 17.12 para usuarios y configuración) y `metabase/metabase:v0.64.11.2`. Incluye healthchecks y volúmenes separados. PostgreSQL sólo publica 5432 en `127.0.0.1` del host; Metabase publica el puerto configurable 4000, por defecto también en `127.0.0.1`. `JAVA_OPTS=-Xmx768m` limita el heap, no toda la memoria del proceso.
 
-El [script de solo lectura](../scripts/create_readonly_user.sql) crea o actualiza `energia_ar_readonly` tomando la contraseña del entorno. Otorga `CONNECT`, `USAGE` y `SELECT` en Analytics, más privilegios predeterminados para tablas futuras del rol creador; revoca acceso a Metadata, Staging y Core. Sus permisos se comprobaron en el [smoke test local](validation/infrastructure-smoke-test.md); deben verificarse de nuevo en cada instancia. La [guía de despliegue](deployment.md) describe EC2, IAM con MFA, acceso y costos. La validación local no acredita una instancia AWS ni acceso docente.
+El [script de solo lectura](../scripts/create_readonly_user.sql) crea o actualiza `energia_ar_readonly` tomando la contraseña del entorno. Otorga `CONNECT`, `USAGE` y `SELECT` en Analytics, más privilegios predeterminados para tablas futuras del rol creador; revoca acceso a Metadata, Staging y Core. Sus permisos se comprobaron en el [smoke test local](validation/infrastructure-smoke-test.md); deben verificarse de nuevo en cada instancia. La [guía de despliegue](deployment.md) describe EC2, IAM con MFA, acceso y costos. La [validación AWS](validation/aws-deployment-validation.md) acredita la instancia, el acceso HTTPS y el rol readonly.
 
-La guía AWS mantiene Metabase ligado inicialmente a `127.0.0.1` y propone acceso administrativo por túnel SSH. Publicar HTTP sin TLS expondría credenciales del navegador; para evaluación externa hay que definir HTTPS o acceso privado. Antes de aprovisionar, verificar elegibilidad, créditos y precios de la cuenta, y crear Zero-Spend Budget con avisos de gastos reales y, cuando AWS lo permita, previstos. Las alertas no detienen automáticamente el gasto. Contraseñas, `.env`, claves `.pem` y archivos originales no se publican en Git.
+En EC2, Metabase sigue ligado a `127.0.0.1:4000`; Caddy, instalado fuera de Docker, publica `https://energia-ar.duckdns.org` y redirige HTTP a HTTPS. PostgreSQL publica `127.0.0.1:5432`; la comunicación de Metabase con `postgres` y `metabase-db` usa la red interna de Compose. El Security Group sólo expone 22 desde una IP administrativa `/32` y 80/443 públicamente. Ver [diagrama y controles](deployment.md#arquitectura-y-acceso). Contraseñas, `.env`, claves `.pem` y originales no se publican en Git.
 
 ## Límites técnicos y evolución
 
