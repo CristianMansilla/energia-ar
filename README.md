@@ -2,7 +2,7 @@
 
 **Plataforma de ingeniería de datos para la demanda eléctrica argentina** · Proyecto final del Bootcamp 5.0 Data & Cloud de Devlights · MVP con despliegue AWS verificado el 14 de diciembre de 2026.
 
-EnergiaAR transforma la demanda horaria por provincia de CAMMESA en datos trazables para análisis. Integra Georef, normaliza observaciones en PostgreSQL y dispone de modelos Analytics para demanda horaria y Balance Mensual. El despliegue AWS y el acceso HTTPS están verificados; el dashboard definitivo sigue pendiente.
+EnergiaAR transforma la demanda horaria por provincia de CAMMESA en datos trazables para análisis. Integra Georef, normaliza observaciones en PostgreSQL y dispone de modelos Analytics para demanda horaria y Balance Mensual. El despliegue AWS, el acceso HTTPS y el dashboard de demanda horaria están verificados. La [validación funcional](docs/validation/aws-deployment-validation.md#validación-funcional-del-dashboard) registra hallazgos aún pendientes de corrección.
 
 ## Alcance y estado
 
@@ -15,8 +15,10 @@ El MVP utiliza **un dataset energético principal**: 33.600 filas horarias × 22
 | Core | `core.provinces`, `core.province_aliases` y `core.hourly_demand` implementadas; 24 jurisdicciones, 22 equivalencias y 739.200 observaciones validadas |
 | Comando de orquestación | Ejecuta Georef → CAMMESA → equivalencias → Core; no carga Analytics |
 | Analytics | Carga y conciliación horaria publicadas; Balance Mensual hasta Analytics validado por separado; migraciones 0008–0010 |
-| Metabase | Consultas SQL preparadas y ambos modelos visibles en AWS; dashboards definitivos pendientes |
+| Metabase | Dashboard horario de cuatro pestañas y nueve visualizaciones publicado en AWS; acceso de Profesores verificado, con hallazgos funcionales y de presentación pendientes |
 | AWS | EC2 en us-east-1 con Ubuntu, Caddy HTTPS, tres servicios healthy y acceso de evaluación verificado |
+
+Acceder desde el navegador al [sitio de EnergiaAR](https://energia-ar.duckdns.org) o al [dashboard Demanda eléctrica por provincia](https://energia-ar.duckdns.org/dashboard/2-demanda-electrica-por-provincia). Se requiere autenticación; las credenciales se entregan por un canal privado. Durante el período de evaluación no hace falta VPN, SSH ni instalar software. El entorno podrá detenerse después para controlar costos.
 
 La [arquitectura](docs/architecture.md) distingue los dos modelos estrella y sus límites. El [smoke test local](docs/validation/infrastructure-smoke-test.md) y la [validación AWS](docs/validation/aws-deployment-validation.md) registran evidencias de entornos distintos.
 
@@ -55,7 +57,7 @@ uv run --locked python scripts/run_pipeline.py
 
 `--georef-file`, `--cammesa-file` y `--help` están disponibles. El comando devuelve 0 al completar y 1 ante un error; imprime estados y métricas. Corre con uv en la máquina anfitriona, incluida la EC2; PostgreSQL corre en Docker. **Termina en Core:** no aplica migraciones, no llama a `scripts/create_readonly_user.sql` ni carga Analytics. Primero se aplican las migraciones; el usuario de solo lectura se crea manualmente después. La [guía de instalación](docs/getting-started.md) incluye comandos Bash, verificaciones SQL y pruebas.
 
-Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL. Metabase tiene una base PostgreSQL separada para su configuración. La carga Analytics horaria y los comandos mensuales se ejecutan aparte del comando principal; la [guía de despliegue](docs/deployment.md) indica el orden y las verificaciones. Las [consultas horarias](docs/dashboard-queries.sql) y [mensuales](docs/monthly-balance-dashboard-queries.sql) están preparadas; su existencia no acredita dashboards publicados.
+Sin activar el perfil `metabase`, `docker compose up` inicia sólo PostgreSQL. Metabase tiene una base PostgreSQL separada para su configuración. La carga Analytics horaria y los comandos mensuales se ejecutan aparte del comando principal; la [guía de despliegue](docs/deployment.md) indica el orden y las verificaciones. Las [consultas horarias](docs/dashboard-queries.sql) sustentan el dashboard publicado, sujeto a los [hallazgos de validación](docs/validation/aws-deployment-validation.md#hallazgos-pendientes-de-corrección). Las [consultas mensuales](docs/monthly-balance-dashboard-queries.sql) corresponden al dataset independiente de Balance Mensual; no se ha verificado un dashboard mensual.
 
 ## Documentación
 

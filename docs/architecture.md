@@ -4,7 +4,7 @@ Esta guía describe el modelo implementado y el despliegue verificado el 14 de d
 
 ## Flujo implementado y objetivo
 
-`Bronze → Extractores Python → Metadata / Staging → Core → Analytics → Metabase en AWS` es el recorrido implementado mediante pasos independientes. El comando principal llega hasta **Core**. La carga y conciliación horaria de Analytics están publicadas como [scripts SQL independientes](../sql/analytics/load_star_schema.sql), y el [Balance Mensual](monthly-balance-pipeline.md) tiene comandos independientes hasta Analytics. Ambos modelos se validaron con datos reales localmente y en EC2; el dashboard definitivo sigue pendiente. [Evidencia AWS](validation/aws-deployment-validation.md).
+`Bronze → Extractores Python → Metadata / Staging → Core → Analytics → Metabase en AWS` es el recorrido implementado mediante pasos independientes. El comando principal llega hasta **Core**. La carga y conciliación horaria de Analytics están publicadas como [scripts SQL independientes](../sql/analytics/load_star_schema.sql), y el [Balance Mensual](monthly-balance-pipeline.md) tiene comandos independientes hasta Analytics. Ambos modelos se validaron con datos reales localmente y en EC2; el dashboard horario está publicado en Metabase con hallazgos pendientes. [Evidencia AWS](validation/aws-deployment-validation.md).
 
 `Bronze` conserva los archivos originales. `Silver` comprende validación, Staging y normalización Core. `Gold` corresponde al esquema estrella y los indicadores. Los nombres de capas no exigen tres almacenamientos físicos separados.
 
@@ -21,7 +21,8 @@ flowchart LR
     T --> C[(core.hourly_demand)]
     C -->|script SQL independiente| A[(analytics: esquema estrella)]
     A --> MB[Metabase en AWS, modelos disponibles]
-    MB -. dashboard pendiente .-> D[Visualizaciones definitivas]
+    MB --> D[Dashboard horario publicado]
+    D -. correcciones pendientes .-> V[Revalidación funcional]
 ```
 
 ## Modelo físico de PostgreSQL
@@ -86,11 +87,11 @@ La migración [0008](../migrations/0008_create_analytics_star_schema.sql) crea t
 
 `season` usa estaciones del hemisferio sur: verano (diciembre–febrero), otoño (marzo–mayo), invierno (junio–agosto) y primavera (septiembre–noviembre). `time_band` es la columna de franja horaria, no `day_period`. `is_weekend` distingue sábado y domingo; no implementa feriados ni un concepto completo de día hábil. La dimensión provincial puede incluir jurisdicciones sin hechos; eso no crea demanda cero.
 
-La desnormalización precalcula atributos de fecha/hora y reúne nombres oficiales y de CAMMESA en dimensiones para simplificar agrupaciones. [La carga](../sql/analytics/load_star_schema.sql) puebla dimensiones y hechos desde Core; [la conciliación](../sql/analytics/validate_analytics.sql) comprueba conteo y suma total. Ejecutarlas en una misma transacción permite revertir la carga si falla la conciliación. En una base aislada también se comprobó la correspondencia de las 739.200 observaciones por provincia, fecha, hora y valor. La recarga horaria trunca y vuelve a insertar sus hechos: conserva el resultado lógico, pero realiza escrituras en cada ejecución. Las nueve [consultas del dashboard](dashboard-queries.sql) dependen de esos datos; el dashboard construido sigue pendiente de verificación.
+La desnormalización precalcula atributos de fecha/hora y reúne nombres oficiales y de CAMMESA en dimensiones para simplificar agrupaciones. [La carga](../sql/analytics/load_star_schema.sql) puebla dimensiones y hechos desde Core; [la conciliación](../sql/analytics/validate_analytics.sql) comprueba conteo y suma total. Ejecutarlas en una misma transacción permite revertir la carga si falla la conciliación. En una base aislada también se comprobó la correspondencia de las 739.200 observaciones por provincia, fecha, hora y valor. La recarga horaria trunca y vuelve a insertar sus hechos: conserva el resultado lógico, pero realiza escrituras en cada ejecución. Las nueve [consultas del dashboard](dashboard-queries.sql) dependen de esos datos; se publicaron nueve visualizaciones en Metabase y la [validación manual](validation/aws-deployment-validation.md#validación-funcional-del-dashboard) detectó hallazgos pendientes.
 
 ## Dashboard y preguntas de negocio
 
-Las nueve consultas se organizan en KPIs, Tendencias, Ranking y Segmentación: demanda total; hora pico con fecha y hora; promedio diario; evolución mensual por año; perfil horario; ranking y participación provincial; comparación entre semana y fin de semana; y matriz de día/hora. Año, mes y provincia son filtros previstos. La suma de MWh se convierte a GWh dividiendo por 1000. El pico de demanda **horaria** es el máximo de la suma provincial por fecha y hora; no la suma de los máximos provinciales. Es energía en el intervalo reportado, no una medición de potencia MW. Las 22 series no prueban cobertura nacional completa. El año 2026 termina en octubre en este archivo. Las consultas están versionadas; su ejecución en Metabase y las visualizaciones no se verifican desde Git.
+Las nueve consultas se organizan en KPIs, Tendencias, Ranking y Segmentación: demanda total; hora pico con fecha y hora; promedio diario; evolución mensual por año; perfil horario; ranking y participación provincial; comparación entre semana y fin de semana; y matriz de día/hora. Año, mes y provincia son filtros configurados en parte del dashboard; no aparecieron en Segmentación durante la revisión. La suma de MWh se convierte a GWh dividiendo por 1000. El pico de demanda **horaria** es el máximo de la suma provincial por fecha y hora; no la suma de los máximos provinciales. Es energía en el intervalo reportado, no una medición de potencia MW. Las 22 series no prueban cobertura nacional completa. El año 2026 termina en octubre en este archivo. Las consultas están versionadas en Git; Agustina construyó el dashboard directamente en Metabase sobre EC2. La revisión manual observó cuatro pestañas y nueve preguntas, pero detectó [fallos pendientes](validation/aws-deployment-validation.md#hallazgos-pendientes-de-corrección). Las tarjetas que agregan por mes siguen usando demanda horaria provincial, no Balance Mensual.
 
 ## Infraestructura y seguridad
 
